@@ -395,33 +395,34 @@ function sparks(cx, cy, r1, r2, angs, t0, d = 0.18, o = {}) {
 // 1. Kalimantan / Borneo coastline silhouette (pure natural coastline, NO political borders per DIRECTOR.md §13)
 let KAL_PATH = null;
 function borneoCoastline(cx, cy, s, t0, dCoast = 1.0) {
-  // Real Borneo coastline landmarks normalized around (0, 0), ~330x250 px at s=1
+  // Articulated Borneo coastline landmarks normalized around (0, 0), ~350x285 px at s=1
   const raw = [
-    [-148, -14], [-156, 22], [-134, 62], [-110, 88],          // Tanjung Datu -> Pontianak -> Ketapang
-    [-68, 108], [-44, 114], [-10, 102], [28, 110], [74, 112], // Tanjung Puting -> Sampit -> Banjarmasin
-    [98, 96], [104, 60], [116, 28], [148, 8], [122, -16],     // SE cape -> Balikpapan -> Mangkalihat
-    [136, -46], [164, -64], [140, -90], [108, -108],          // Tarakan -> Dent Peninsula -> NE Sabah
-    [82, -124], [52, -100], [12, -74], [-38, -48], [-92, -26] // Kudat tip -> Brunei bay -> Sarawak -> Datu
+    [-162, -4], [-146, 22], [-154, 48], [-132, 76], [-116, 102],   // Tanjung Datu -> Pontianak -> Ketapang
+    [-82, 104], [-56, 122], [-34, 114], [-8, 106], [24, 118],      // Tanjung Puting -> Sampit bay -> Sebangau
+    [62, 116], [84, 124], [98, 104], [94, 72], [108, 44],          // Banjarmasin -> Laut SE cape -> Balikpapan
+    [112, 18], [148, 8], [156, -8], [122, -18], [116, -42],        // Mahakam -> Mangkalihat Peninsula -> Berau
+    [134, -60], [168, -74], [154, -92], [118, -104], [98, -134],   // Tarakan -> Dent Peninsula -> NE Sabah -> Kudat
+    [76, -138], [58, -108], [26, -82], [-8, -62], [-38, -54],      // Kudat tip -> Brunei bay -> Miri -> Bintulu
+    [-86, -34], [-126, -12]                                        // Kuching bay -> Tanjung Datu
   ].map(([x, y]) => [cx + x * s, cy + y * s]);
-  const coast = smoothClosed(raw, 4);
+  const coast = smoothClosed(raw, 3);
   const closed = coast.concat([coast[0]]);
   KAL_PATH = { P: resample(closed, 3), t0, d: dCoast };
 
-  // Drop shadow & soft paper-grey island mass (no heavy black, pure sketchnote)
-  dropShadow(coast, 10, 11, t0 + dCoast * 0.82, 0.22);
+  // Drop shadow & soft paper-grey island mass (pure sketchnote, no heavy black)
+  dropShadow(coast, 10, 11, t0 + dCoast * 0.85, 0.22);
   FILL(coast, t0);
-  MRK([coast], { col: GRY, w: 20, ang: -0.5 }, t0 + dCoast * 0.68, 0.38);
-  MRK([coast, shift(coast, -14, -14)], { col: GRY2, w: 14, ang: -0.5, edge: false }, t0 + dCoast * 0.9, 0.28);
-  // Coastline outline (fixedStart so ride-the-pen matches the exact fineliner tip!)
-  INK_(coast, { closed: true, fixedStart: true, w: 3.3, amp: 1.3 }, t0, dCoast);
+  MRK([coast], { col: GRY, w: 20, ang: -0.5 }, t0 + dCoast * 0.72, 0.36);
+  MRK([coast, shift(coast, -14, -14)], { col: GRY2, w: 14, ang: -0.5, edge: false }, t0 + dCoast * 0.92, 0.26);
+  INK_(coast, { closed: true, fixedStart: true, w: 3.3, amp: 1.1 }, t0, dCoast);
 
   // Subtle natural river basins (Kapuas, Barito, Mahakam) — pure hydrography, no borders
-  INK_(bez([cx - 122 * s, cy + 28 * s], [cx - 72 * s, cy + 22 * s], [cx - 32 * s, cy + 4 * s], [cx + 8 * s, cy - 12 * s], 24),
-    { w: 1.5, amp: 0.7, passes: 1, alpha: 0.45, col: INK2 }, t0 + dCoast * 0.85, 0.22);
-  INK_(bez([cx + 42 * s, cy + 96 * s], [cx + 46 * s, cy + 56 * s], [cx + 34 * s, cy + 20 * s], [cx + 22 * s, cy - 8 * s], 22),
-    { w: 1.5, amp: 0.7, passes: 1, alpha: 0.45, col: INK2 }, t0 + dCoast * 0.92, 0.22);
-  INK_(bez([cx + 104 * s, cy + 32 * s], [cx + 76 * s, cy + 22 * s], [cx + 56 * s, cy + 4 * s], [cx + 46 * s, cy - 22 * s], 20),
-    { w: 1.5, amp: 0.7, passes: 1, alpha: 0.45, col: INK2 }, t0 + dCoast * 0.98, 0.20);
+  INK_(bez([cx - 134 * s, cy + 36 * s], [cx - 82 * s, cy + 28 * s], [cx - 38 * s, cy + 8 * s], [cx + 4 * s, cy - 12 * s], 24),
+    { w: 1.5, amp: 0.6, passes: 1, alpha: 0.45, col: INK2 }, t0 + dCoast * 0.88, 0.22);
+  INK_(bez([cx + 42 * s, cy + 104 * s], [cx + 46 * s, cy + 62 * s], [cx + 34 * s, cy + 24 * s], [cx + 22 * s, cy - 6 * s], 22),
+    { w: 1.5, amp: 0.6, passes: 1, alpha: 0.45, col: INK2 }, t0 + dCoast * 0.94, 0.22);
+  INK_(bez([cx + 106 * s, cy + 28 * s], [cx + 78 * s, cy + 18 * s], [cx + 58 * s, cy + 2 * s], [cx + 46 * s, cy - 24 * s], 20),
+    { w: 1.5, amp: 0.6, passes: 1, alpha: 0.45, col: INK2 }, t0 + dCoast * 1.0, 0.20);
 }
 
 // 2. Crisp hand-drawn yellow spark/flame icon (the ONE yellow thread)
@@ -470,101 +471,113 @@ function dipterocarpTree(cx, groundY, h, s, t0, d = 0.42, singed = false) {
 // 4. Micro-world inside the 10x Dive into PEAT_CORE (proportional fine strokes per STYLE.md §9!)
 const PEAT = { x: 605, y: 856 };
 function peatMicro(cx, cy, t0) {
-  const th = { w: 0.42, amp: 0.12, passes: 2, step: 0.6 };
+  const th = { w: 0.44, amp: 0.12, passes: 2, step: 0.6 };
   const th1 = { w: 0.30, amp: 0.09, passes: 1, step: 0.6 };
 
-  // Subtle subterranean peat soil cavities & strata at micro scale
-  const cav1 = ell(cx - 46, cy + 8, 26, 12, 0, TAU, 36, -0.1);
-  const cav2 = ell(cx + 42, cy - 6, 28, 13, 0, TAU, 36, 0.14);
-  const strata = [[cx - 82, cy - 28], [cx + 82, cy - 28], [cx + 82, cy + 34], [cx - 82, cy + 34]];
-  MRK([strata], { col: GRY, w: 5.5, ang: -0.1, amp: 0.3, edge: false, step: 1.2 }, t0 - 0.1, 0.35);
-  MRK([cav1], { col: GRY2, w: 3.2, ang: -0.3, amp: 0.25, edge: false, step: 0.9 }, t0 + 0.05, 0.28);
-  MRK([cav2], { col: GRY2, w: 3.2, ang: 0.2, amp: 0.25, edge: false, step: 0.9 }, t0 + 0.12, 0.28);
+  // Clean paper-backed cutaway lens inside the dashed peat circle so the 10x dive reads crisp, never muddy!
+  const lens = ell(cx, cy, 62, 50, 0, TAU, 64);
+  FILL(lens, t0 - 0.32);
+  MRK([lens], { col: GRY, w: 6.5, ang: -0.08, amp: 0.3, edge: false, step: 1.2 }, t0 - 0.22, 0.30);
 
-  // Horizontal subterranean peat strata fissures
-  for (let i = 0; i < 6; i++) {
-    const yy = cy - 26 + i * 11;
-    INK_(bez([cx - 72 + (i % 2) * 8, yy], [cx - 24, yy - 1.5], [cx + 22, yy + 1.8], [cx + 72 - (i % 2) * 6, yy - 0.5], 24),
-      { ...th1, col: INK2, alpha: 0.45 }, t0 + i * 0.04, 0.22);
+  // Subtle subterranean peat soil pockets & horizontal strata at micro scale
+  const cav1 = ell(cx - 38, cy + 9, 20, 8.5, 0, TAU, 32, -0.1);
+  const cav2 = ell(cx + 36, cy + 6, 22, 9.5, 0, TAU, 32, 0.14);
+  MRK([cav1], { col: GRY2, w: 3.0, ang: -0.3, amp: 0.2, edge: false, step: 0.9 }, t0 + 0.05, 0.26);
+  MRK([cav2], { col: GRY2, w: 3.0, ang: 0.2, amp: 0.2, edge: false, step: 0.9 }, t0 + 0.12, 0.26);
+
+  for (let i = 0; i < 5; i++) {
+    const yy = cy - 12 + i * 9.5;
+    INK_(bez([cx - 54 + (i % 2) * 6, yy], [cx - 18, yy - 1.4], [cx + 18, yy + 1.6], [cx + 54 - (i % 2) * 5, yy - 0.4], 24),
+      { ...th1, col: INK2, alpha: 0.42 }, t0 + i * 0.04, 0.22);
   }
 
-  // Tangled underground dry peat roots (left, center, right branching from surface)
+  // Tangled underground dry peat roots branching downward & sideways across the lens
   const roots = [
-    bez([cx - 6, cy - 42], [cx - 12, cy - 22], [cx - 32, cy - 10], [cx - 68, cy - 4], 28),
-    bez([cx - 14, cy - 20], [cx - 24, cy - 2], [cx - 46, cy + 12], [cx - 62, cy + 24], 24),
-    bez([cx + 4, cy - 42], [cx + 10, cy - 18], [cx + 34, cy - 8], [cx + 70, cy + 2], 28),
-    bez([cx + 12, cy - 18], [cx + 26, cy + 2], [cx + 44, cy + 14], [cx + 66, cy + 22], 24),
-    bez([cx - 2, cy - 34], [cx - 4, cy - 8], [cx + 8, cy + 8], [cx + 22, cy + 28], 24),
-    bez([cx - 28, cy - 10], [cx - 16, cy + 4], [cx - 12, cy + 16], [cx - 24, cy + 30], 20)
+    bez([cx - 16, cy - 14], [cx - 24, cy - 4], [cx - 38, cy + 2], [cx - 56, cy + 4], 24),
+    bez([cx - 20, cy - 12], [cx - 26, cy + 4], [cx - 38, cy + 14], [cx - 50, cy + 22], 22),
+    bez([cx + 14, cy - 14], [cx + 22, cy - 3], [cx + 38, cy + 2], [cx + 56, cy + 6], 24),
+    bez([cx + 18, cy - 12], [cx + 28, cy + 4], [cx + 38, cy + 14], [cx + 52, cy + 20], 22),
+    bez([cx - 3, cy - 14], [cx - 8, cy + 1], [cx + 6, cy + 10], [cx + 18, cy + 22], 22),
+    bez([cx + 4, cy - 12], [cx + 2, cy + 4], [cx - 10, cy + 14], [cx - 22, cy + 22], 20)
   ];
-  roots.forEach((r, i) => INK_(r, th, t0 + 0.05 + i * 0.08, 0.36));
+  roots.forEach((r, i) => INK_(r, th, t0 + 0.06 + i * 0.07, 0.34));
 
-  // THE YELLOW EMBER VEIN smoldering horizontally through buried roots!
-  const emberZone1 = ell(cx - 24, cy + 4, 24, 9.5, 0, TAU, 36, -0.15);
-  const emberZone2 = ell(cx + 22, cy + 3, 28, 10.5, 0, TAU, 36, 0.12);
-  const emberCore = ell(cx, cy + 2, 18, 9, 0, TAU, 36, 0.02);
-  MRK([emberZone1], { col: YEL, w: 3.6, ang: -0.4, amp: 0.25, edge: false, step: 0.8 }, t0 + 0.25, 0.42);
-  MRK([emberCore], { col: YEL, w: 3.8, ang: -0.4, amp: 0.25, edge: false, step: 0.8 }, t0 + 0.42, 0.40);
-  MRK([emberZone2], { col: YEL, w: 3.6, ang: 0.3, amp: 0.25, edge: false, step: 0.8 }, t0 + 0.58, 0.45);
-  // Creeping bright dark-yellow glowing filament along the root bed
-  MST(bez([cx - 56, cy + 6], [cx - 26, cy - 2], [cx + 12, cy + 8], [cx + 58, cy + 1], 32),
-    { col: YELD, w: 2.2, amp: 0.25, step: 0.8 }, t0 + 0.45, 0.72);
-  // Micro ember sparks & heat wisps rising toward surface cracks
-  sparks(cx - 18, cy + 2, 7, 13, [-2.5, -1.7, -0.8], t0 + 0.78, 0.22, { w: 1.1, amp: 0.12, step: 0.6 });
-  sparks(cx + 26, cy + 3, 7, 13, [-2.2, -1.3, -0.4], t0 + 0.98, 0.22, { w: 1.1, amp: 0.12, step: 0.6 });
+  // THE YELLOW EMBER VEIN smoldering horizontally through the buried dry roots!
+  const emberZone1 = ell(cx - 22, cy + 6, 20, 8.2, 0, TAU, 36, -0.12);
+  const emberZone2 = ell(cx + 20, cy + 5, 22, 8.8, 0, TAU, 36, 0.10);
+  const emberCore = ell(cx, cy + 4.5, 16, 7.8, 0, TAU, 36, 0.02);
+  MRK([emberZone1], { col: YEL, w: 3.4, ang: -0.4, amp: 0.2, edge: false, step: 0.8 }, t0 + 0.22, 0.38);
+  MRK([emberCore], { col: YEL, w: 3.6, ang: -0.4, amp: 0.2, edge: false, step: 0.8 }, t0 + 0.38, 0.38);
+  MRK([emberZone2], { col: YEL, w: 3.4, ang: 0.3, amp: 0.2, edge: false, step: 0.8 }, t0 + 0.52, 0.42);
+  MST(bez([cx - 48, cy + 7], [cx - 20, cy + 1], [cx + 12, cy + 9], [cx + 48, cy + 3], 32),
+    { col: YELD, w: 2.1, amp: 0.22, step: 0.8 }, t0 + 0.44, 0.68);
+  sparks(cx - 18, cy + 4, 6, 11.5, [-2.5, -1.7, -0.8], t0 + 0.78, 0.22, { w: 1.0, amp: 0.1, step: 0.6 });
+  sparks(cx + 22, cy + 4, 6, 11.5, [-2.2, -1.3, -0.4], t0 + 0.96, 0.22, { w: 1.0, amp: 0.1, step: 0.6 });
   for (let i = 0; i < 4; i++) {
-    const sx = cx - 34 + i * 22;
-    INK_(bez([sx, cy - 4], [sx - 3, cy - 15], [sx + 4, cy - 25], [sx - 1, cy - 36], 18),
-      { ...th1, col: INK2, alpha: 0.55, dash: [2.2, 1.8] }, t0 + 0.85 + i * 0.1, 0.32);
+    const sx = cx - 28 + i * 18;
+    INK_(bez([sx, cy - 1], [sx - 2.5, cy - 6], [sx + 3, cy - 11], [sx - 1, cy - 15], 14),
+      { ...th1, col: INK2, alpha: 0.55, dash: [1.8, 1.5] }, t0 + 0.84 + i * 0.08, 0.28);
   }
 
-  // Paper-backed clean strip inside the dive so micro-notes have crisp readability
-  const strip = rrect(cx - 56, cy - 35, 112, 23, 4);
+  // Clean hand-drawn yellow banner strip at top of lens for micro-note BARA GAMBUT
+  const strip = rrect(cx - 46, cy - 34, 92, 18.5, 3.5);
   FILL(strip, t0 + 0.02);
-  MRK([strip], { col: YEL, w: 4.0, ang: -0.2, amp: 0.2, edge: false, step: 0.8 }, t0 + 0.08, 0.25);
-  INK_(strip, { ...th1, closed: true, alpha: 0.75 }, t0 + 0.04, 0.24);
+  MRK([strip], { col: YEL, w: 3.6, ang: -0.2, amp: 0.18, edge: false, step: 0.8 }, t0 + 0.08, 0.24);
+  INK_(strip, { ...th1, closed: true, alpha: 0.88 }, t0 + 0.04, 0.22);
+  TXT('BARA GAMBUT', cx, cy - 21.6, 9.4, { f: 'KB', align: 'center', jit: 0.3 }, t0 + 0.04, 0.54);
 
-  // Micro-notes (tiny in world space -> huge & razor-sharp inside 10x dive!)
-  TXT('BARA GAMBUT', cx, cy - 20.5, 10.5, { f: 'KB', align: 'center', jit: 0.35 }, t0 + 0.04, 0.55);
-  const subStrip = rrect(cx - 50, cy + 19, 100, 11, 2.5);
+  const subStrip = rrect(cx - 44, cy + 23, 88, 10.5, 2.5);
   FILL(subStrip, t0 + 0.08);
-  TXT('akar kering membara', cx, cy + 26.8, 5.4, { f: 'PH', align: 'center', col: INK, jit: 0.25 }, t0 + 0.10, 0.62);
+  INK_(subStrip, { ...th1, closed: true, alpha: 0.55 }, t0 + 0.12, 0.22);
+  TXT('akar kering membara', cx, cy + 30.2, 5.1, { f: 'PH', align: 'center', col: INK, jit: 0.2 }, t0 + 0.10, 0.60);
 }
 
-// 5. Layered billowing smoke clouds + obscured sun + anatomical lungs icon (Blok 3)
+// 5. Scalloped billowing smoke plumes + obscured sun + anatomical lungs icon (Blok 3)
+function smokePuff(cx, cy, puffs) {
+  // Build organic scalloped smoke cloud contour from overlapping lobe centers [dx, dy, r]
+  const pts = [];
+  const N = 84;
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * TAU, ux = Math.cos(a), uy = Math.sin(a);
+    let best = 0;
+    for (const [px, py, r] of puffs) {
+      // ray-circle intersection distance from origin along (ux, uy)
+      const b = px * ux + py * uy, c = px * px + py * py - r * r;
+      const disc = b * b - c;
+      if (disc >= 0) {
+        const d = b + Math.sqrt(disc);
+        if (d > best) best = d;
+      }
+    }
+    pts.push([cx + ux * best, cy + uy * best]);
+  }
+  return smoothClosed(pts, 2);
+}
+
 function smokeAndLungs(t0) {
-  // Glowing yellow ember source at base of smoke plume
-  const emberBase = ell(1155, 386, 46, 15, 0, TAU, 36);
+  // Glowing yellow ember bed at base of smoke plume
+  const emberBase = ell(1168, 386, 48, 14, 0, TAU, 36);
   FILL(emberBase, t0);
   MRK([emberBase], { col: YEL, w: 14, ang: -0.2 }, t0 + 0.06, 0.22);
-  MRK([ell(1155, 386, 26, 8, 0, TAU, 24)], { col: YELD, w: 10, edge: false }, t0 + 0.16, 0.16);
+  MRK([ell(1168, 386, 26, 7.5, 0, TAU, 24)], { col: YELD, w: 10, edge: false }, t0 + 0.16, 0.16);
   INK_(emberBase, { closed: true, w: 2.5, amp: 0.9 }, t0, 0.22);
-  sparks(1155, 372, 18, 34, [-2.4, -1.7, -1.0], t0 + 0.18, 0.22, { w: 5 });
+  sparks(1168, 372, 16, 32, [-2.4, -1.7, -1.0], t0 + 0.18, 0.22, { w: 5 });
 
-  // Sun partly obscured behind smoke (upper-left of Blok 3)
-  const sunC = ell(1148, 178, 42, 42, 0, TAU, 48);
+  // Sun partly veiled by rising smoke (upper-left of Blok 3)
+  const sunC = ell(1152, 174, 40, 40, 0, TAU, 48);
   FILL(sunC, t0 + 0.08);
   MRK([sunC], { col: YEL, w: 16, ang: -0.4 }, t0 + 0.14, 0.24);
   INK_(sunC, { closed: true, w: 2.6, amp: 0.7 }, t0 + 0.08, 0.22);
   for (let i = 0; i < 8; i++) {
     const a = -Math.PI + i * (Math.PI / 5.5) - 0.3;
-    INK_(line(1148 + Math.cos(a) * 50, 178 + Math.sin(a) * 50, 1148 + Math.cos(a) * 66, 178 + Math.sin(a) * 66),
+    INK_(line(1152 + Math.cos(a) * 48, 174 + Math.sin(a) * 48, 1152 + Math.cos(a) * 64, 174 + Math.sin(a) * 64),
       { w: 2.2, amp: 0.4, passes: 1 }, t0 + 0.22 + i * 0.02, 0.10);
   }
 
-  // Three overlapping hand-drawn smoke plumes using all 3 grey marker strengths
-  const cloud1 = smoothClosed([
-    [1135, 356], [1112, 312], [1142, 272], [1195, 258], [1252, 278],
-    [1262, 326], [1220, 358], [1172, 368]
-  ], 4);
-  const cloud2 = smoothClosed([
-    [1182, 272], [1165, 214], [1212, 162], [1285, 148], [1358, 168],
-    [1392, 222], [1365, 278], [1295, 294], [1230, 292]
-  ], 4);
-  const cloud3 = smoothClosed([
-    [1318, 228], [1338, 152], [1412, 108], [1504, 118], [1554, 174],
-    [1540, 244], [1474, 282], [1396, 278]
-  ], 4);
+  // Three organic scalloped billowing smoke plumes (dark at base -> lighter as they rise)
+  const cloud1 = smokePuff(1188, 316, [[-34, 14, 34], [0, -10, 42], [36, 10, 34], [8, 22, 34]]);
+  const cloud2 = smokePuff(1292, 224, [[-56, 22, 46], [-18, -24, 52], [38, -14, 54], [62, 24, 42], [6, 32, 48]]);
+  const cloud3 = smokePuff(1446, 190, [[-58, 18, 48], [-12, -32, 58], [46, -22, 54], [76, 16, 46], [18, 36, 52]]);
   const clouds = [
     [cloud1, GRYD, 0.18],
     [cloud2, GRY2, 0.36],
@@ -574,15 +587,14 @@ function smokeAndLungs(t0) {
     FILL(cl, t0 + dt);
     MRK([cl], { col, w: 22, ang: -0.55 }, t0 + dt + 0.10, 0.38);
     MRK([cl, shift(cl, -14, -14)], { col: GRY2, w: 14, ang: -0.55, edge: false }, t0 + dt + 0.24, 0.28);
-    INK_(cl, { closed: true, w: 2.8, amp: 1.3 }, t0 + dt, 0.34);
+    INK_(cl, { closed: true, w: 2.8, amp: 1.2 }, t0 + dt, 0.34);
   });
-  // Curling internal smoke swirls
-  INK_(bez([1220, 232], [1248, 200], [1298, 206], [1310, 238], 20), { w: 2.1, amp: 0.6, passes: 1, col: INK2 }, t0 + 0.72, 0.22);
-  INK_(bez([1395, 186], [1428, 152], [1478, 160], [1492, 198], 20), { w: 2.1, amp: 0.6, passes: 1, col: INK2 }, t0 + 0.82, 0.22);
+  // Curling internal smoke spirals
+  INK_(bez([1240, 232], [1268, 198], [1316, 206], [1326, 238], 20), { w: 2.1, amp: 0.6, passes: 1, col: INK2 }, t0 + 0.72, 0.22);
+  INK_(bez([1408, 182], [1442, 146], [1492, 156], [1504, 194], 20), { w: 2.1, amp: 0.6, passes: 1, col: INK2 }, t0 + 0.82, 0.22);
 
   // Clean hand-drawn lungs icon on the right (impact on breathing / air)
-  const lx = 1688, ly = 266;
-  // Trachea
+  const lx = 1692, ly = 266;
   const trach = rrect(lx - 10, ly - 104, 20, 68, 6);
   FILL(trach, t0 + 0.45);
   MRK([trach], { col: GRY2, w: 10, ang: 0.1, edge: false }, t0 + 0.58, 0.18);
@@ -590,7 +602,6 @@ function smokeAndLungs(t0) {
   for (let i = 0; i < 4; i++) {
     INK_(line(lx - 8, ly - 92 + i * 14, lx + 8, ly - 92 + i * 14), { w: 1.6, amp: 0.2, passes: 1 }, t0 + 0.58 + i * 0.03, 0.08);
   }
-  // Left & right lung lobes
   const lobeL = smoothClosed([
     [lx - 14, ly - 40], [lx - 58, ly - 32], [lx - 88, ly + 18], [lx - 86, ly + 82],
     [lx - 48, ly + 96], [lx - 16, ly + 72], [lx - 14, ly + 12]
@@ -607,7 +618,7 @@ function smokeAndLungs(t0) {
     INK_(lb, { closed: true, w: 2.9, amp: 0.8 }, t0 + 0.56 + i * 0.10, 0.30);
   });
   // Smoke wisps drifting from cloud3 toward the airway
-  [[1556, 176, 1662, 168], [1564, 206, 1656, 206]].forEach(([x1, y1, x2, y2], i) => {
+  [[1560, 174, 1666, 168], [1568, 206, 1660, 206]].forEach(([x1, y1, x2, y2], i) => {
     INK_(bez([x1, y1], [x1 + 36, y1 - 14], [x2 - 34, y2 + 12], [x2, y2], 18),
       { w: 2.0, amp: 0.5, passes: 1, dash: [8, 6], col: INK2 }, t0 + 0.90 + i * 0.10, 0.25);
   });
@@ -668,8 +679,8 @@ function buildPage() {
   SEED = 73;
 
   // ---- BLOK 1 (Top-Left, 0.0 - 3.55 s): Kalimantan coastline + yellow spark + title banner ----
-  borneoCoastline(480, 314, 1.0, 0.05, 1.02);
-  ribbon(480, 118, 444, 62, 'API KALIMANTAN', 40, 0.78, { d: 0.34, tLabel: 1.08, td: 0.58 });
+  borneoCoastline(480, 314, 1.0, 0.05, 1.00);
+  ribbon(480, 118, 444, 62, 'API KALIMANTAN', 40, 0.96, { d: 0.32, tLabel: 1.08, td: 0.58 });
   flameIcon(468, 360, 0.85, CUE.spark, 0.32);
   TXT('hutan & lahan', 480, 474, 28, { f: 'PH', align: 'center', col: INK2 }, 1.18, 0.45);
 
@@ -709,10 +720,10 @@ function buildPage() {
   TXT('3m GAMBUT', 275, 864, 34, { f: 'KB', align: 'center', jit: 0.5 }, 3.90, 0.46);
   TXT('masuk gambut', 480, 976, 27, { f: 'PH', align: 'center', col: INK2 }, 3.90, 0.46);
 
-  // Yellow surface spark creeps down into PEAT_CORE (visual bridge to 10x Dive!)
-  flameIcon(605, 744, 0.62, t2 + 1.15, 0.32);
-  MST(bez([605, 766], [596, 794], [614, 818], [PEAT.x, PEAT.y - 12], 24),
-    { col: YELD, w: 9, amp: 1.4 }, t2 + 1.45, 0.52);
+  // Yellow surface spark creeps down to the top rim of PEAT_CORE (stops cleanly at rim, never piercing micro-text!)
+  flameIcon(605, 742, 0.62, t2 + 1.15, 0.32);
+  MST(bez([605, 766], [599, 778], [608, 792], [PEAT.x, PEAT.y - 50], 18),
+    { col: YELD, w: 8, amp: 1.2 }, t2 + 1.45, 0.42);
   // Dashed inspection ring around PEAT_CORE (guides the eye into the 10x dive)
   INK_(ell(PEAT.x, PEAT.y, 64, 52, 0, TAU, 60),
     { closed: true, w: 2.2, amp: 0.7, dash: [9, 7], col: INK2, alpha: 0.75 }, t2 + 1.85, 0.38);
@@ -720,10 +731,10 @@ function buildPage() {
   // ---- SIGNATURE 10x DIVE MICRO-WORLD (6.70 - 9.50 s) ----
   peatMicro(PEAT.x, PEAT.y, CUE.micro);
 
-  // ---- CONNECTOR 2 -> 3 (across airy dot-grid center) ----
-  inkArrow(bez([868, 694], [952, 622], [964, 484], [1036, 408], 32),
-    { w: 2.6, amp: 0.9, dash: [11, 8], head: 14, col: INK2 }, CUE.whip - 0.15, 0.45);
-  fatArrowDiag(914, 578, 990, 476, CUE.whip + 0.08, { d: 0.32 });
+  // ---- CONNECTOR 2 -> 3 (cleanly sits in center gap, never clipped inside S4 camera!) ----
+  inkArrow(bez([872, 686], [928, 634], [944, 514], [986, 448], 28),
+    { w: 2.5, amp: 0.8, dash: [10, 8], head: 13, col: INK2 }, CUE.whip - 0.15, 0.42);
+  fatArrowDiag(900, 616, 956, 512, CUE.whip + 0.08, { d: 0.30, hw: 12, hh: 23, hl: 24 });
 
   // ---- BLOK 3 (Top-Right, 9.95 - 11.80 s): Billowing Smoke + Sun + Lungs ----
   const t4 = CUE.s4;
@@ -746,10 +757,10 @@ function buildPage() {
   TXT('basahi lahan', 1565, 830, 28, { f: 'PH', align: 'center', col: INK2 }, 12.65, 0.46);
   TXT('cegah bara', 1565, 868, 28, { f: 'PH', align: 'center', col: INK2 }, 12.75, 0.44);
 
-  // Closing native move: bold dark-yellow marker loop around JAGA GAMBUT + 3 closing sparks
+  // Closing native move: bold dark-yellow marker loop around JAGA GAMBUT + 3 crisp closing sparks
   MST(ell(1565, 758, 166, 46, -0.35, -0.35 + TAU * 1.05, 72),
-    { col: YELD, w: 7.5, amp: 2.0 }, CUE.loop, 0.55);
-  sparks(1742, 724, 10, 26, [-0.95, -0.35, 0.25], CUE.loop + 0.42, 0.22, { w: 5.5 });
+    { col: YELD, w: 8.5, amp: 2.0 }, CUE.loop, 0.55);
+  sparks(1748, 724, 14, 36, [-0.95, -0.35, 0.25], CUE.loop + 0.42, 0.22, { w: 6.5 });
 }
 
 // ---------- camera: one world -> screen function ----------
@@ -762,8 +773,8 @@ const CAM = [
   [6.20, 480, 785, 2.05],                  // S2 hold on Blok 2 (3m GAMBUT)
   [6.65, PEAT.x, PEAT.y, 9.8],             // S3 10x Dive into PEAT_CORE
   [9.50, PEAT.x, PEAT.y, 10.2],            // slow push inside dive (BARA GAMBUT)
-  [9.95, 1430, 300, 2.05, 'whip'],         // S4 quintic whip across empty dots to Blok 3
-  [11.80, 1430, 300, 2.05],                // hold on Blok 3 (KABUT ASAP)
+  [9.95, 1456, 300, 2.05, 'whip'],         // S4 quintic whip across empty dots to Blok 3
+  [11.80, 1456, 300, 2.05],                // hold on Blok 3 (KABUT ASAP)
   [12.60, 960, 540, 0.96],                 // S5 smooth pull-back to whole poster
   [15.00, 960, 540, 0.96]                  // S6 poster hold + closing yellow loop
 ];
