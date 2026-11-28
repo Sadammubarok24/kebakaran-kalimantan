@@ -1,0 +1,89 @@
+name: Render Storyboard (Sketchnote)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'timeline.json'
+      - 'tools/**'
+      - '.github/workflows/storyboard.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  storyboard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout film repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22 & Python 3.12
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Cache Lemo-Opuscar library & Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/lemo-opuscar/node_modules
+            ~/lemo-opuscar/.venv
+          key: lemo-core-${{ runner.os }}-v1
+
+      - name: Clone or update Lemo-Opuscar library (sparse)
+        run: |
+          if [ ! -d "$HOME/lemo-opuscar/.git" ]; then
+            git clone --depth 1 --filter=blob:none --sparse --branch main https://github.com/lemomo-ai/lemo-opuscar.git "$HOME/lemo-opuscar"
+            cd "$HOME/lemo-opuscar"
+            git sparse-checkout set --no-cone '/*' '!/styles/*/demo/' '!/styleboard/' '!/docs/readme/' '!/docs/cover.jpg' '!/styles/*/poster.jpg'
+            git config lemo.managed true
+          fi
+          sh "$HOME/lemo-opuscar/plugin/skills/lemo-opuscar/scripts/setup.sh" deps
+
+      - name: Fetch OFL fonts & ensure glyph skeletons
+        run: |
+          sh tools/fonts.sh "$PWD"
+          if [ ! -f glyphs.json ]; then
+            "$HOME/lemo-opuscar/.venv/bin/python" tools/skeleton.py
+          fi
+
+      - name: Render 8 key-shot stills & run readcheck
+        run: |
+          PROJ="$PWD"
+          cd "$HOME/lemo-opuscar"
+          mkdir -p "$PROJ/out/storyboard" "$PROJ/preview"
+          node core/render/still.mjs "$PROJ" 0.85 2.4 5.3 6.5 8.4 11.2 12.6 14.5 --out "$PROJ/out/storyboard"
+          node core/render/readcheck.mjs "$PROJ" | tee "$PROJ/preview/readcheck.txt"
+
+      - name: Compose editorial storyboard sheet
+        run: |
+          "$HOME/lemo-opuscar/.venv/bin/python" tools/make_storyboard.py
+
+      - name: Upload storyboard & full-res stills artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: storyboard-preview
+          path: |
+            preview/storyboard.png
+            preview/readcheck.txt
+            out/storyboard/*.jpg
+          retention-days: 30
+
+      - name: Commit storyboard preview to repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add preview/storyboard.png preview/readcheck.txt
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: render storyboard preview [skip ci]"
+            git push
+          else
+            echo "No changes to storyboard preview"
+          fi

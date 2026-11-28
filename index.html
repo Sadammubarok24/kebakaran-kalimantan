@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<title>Bara di Bawah Gambut — Sketchnote</title>
+<style>
+@font-face{font-family:KB;src:url(fonts/Kalam-Bold.ttf);font-display:block}
+@font-face{font-family:PH;src:url(fonts/PatrickHand-Regular.ttf);font-display:block}
+html,body{margin:0;background:#fbfaf6;overflow:hidden}
+canvas{display:block}
+</style></head>
+<body><canvas id="c" width="1920" height="1080"></canvas>
+<script>
+// "Bara di Bawah Gambut" — Kebakaran Hutan Kalimantan (15 s, Sketchnote, Bahasa Indonesia, tanpa narasi suara)
+// All Canvas 2D: dot-grid warm white paper, one black fineliner (2-pass wobble boiling on twos),
+// one grey marker in 3 multiply strengths, one yellow marker carrying the single ember/spark thread,
+// and hand lettering written stroke by stroke along glyph skeletons.
+const W = 1920, H = 1080, FPS = 24;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const OC = document.createElement('canvas'); OC.width = W; OC.height = H; const octx = OC.getContext('2d');
+
+// ---------- palette: warm white paper, black fineliner, grey marker (3 strengths), one yellow ----------
+const PL = {
+  paper: '#fbfaf6', ink: [30, 30, 34], ink2: '#5b5852',
+  acc: [255, 205, 40], accA: 0.80, accD: [245, 170, 0], accS: [232, 140, 0],
+  shd: [100, 100, 110], shd2: [80, 80, 92], shd3: [52, 52, 64], dot: [150, 144, 132]
+};
+const rgba = (c, a) => `rgba(${c.map(v => Math.round(v)).join(',')},${a})`;
+const hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+const PAPER = PL.paper, DOT = rgba(PL.dot, 0.55);
+const INK = hex(PL.ink), INK2 = PL.ink2;
+const YEL = rgba(PL.acc, PL.accA), YELD = rgba(PL.accD, 0.95), YELS = rgba(PL.accS, 0.24);
+const GRY = rgba(PL.shd, 0.16), GRY2 = rgba(PL.shd2, 0.28), GRYD = rgba(PL.shd3, 0.45);
+const TAU = Math.PI * 2;
+
+// ---------- seeded randomness & easing ----------
+let SEED = 1, BOIL = 0;
+function rnd() {
+  SEED |= 0; SEED = SEED + 0x6D2B79F5 | 0;
+  let t = Math.imul(SEED ^ SEED >>> 15, 1 | SEED);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+}
+const rr = (a, b) => a + (b - a) * rnd();
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const eio = t => { t = clamp(t); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+const eo = t => 1 - Math.pow(1 - clamp(t), 3);
+const BO = [0, 1, -0.8];
+
+// ---------- geometry helpers ----------
+function resample(pts, step = 3) {
+  const out = [pts[0].slice()];
+  for (let i = 1; i < pts.length; i++) {
+    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+    const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / step));
+    for (let k = 1; k <= n; k++) out.push([x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n]);
+  }
+  return out;
+}
+function plen(pts) {
+  let s = 0;
+  for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  return s;
+}
+function noiseFn(amp) {
+  const ks = [
+    [amp, rr(0.003, 0.008), rr(0, TAU), rr(0.35, 0.7)],
+    [amp * 0.5, rr(0.012, 0.022), rr(0, TAU), rr(0.35, 0.7)],
+    [amp * 0.22, rr(0.035, 0.06), rr(0, TAU), rr(0.35, 0.7)]
+  ];
+  const b = BO[BOIL];
+  return s => ks.reduce((a, [A, f, p, d]) => a + A * Math.sin(f * s + p + d * b), 0);
+}
+function jitter(pts, amp, step = 3) {
+  const P = resample(pts, step), n = noiseFn(amp), out = [];
+  let s = 0;
+  for (let i = 0; i < P.length; i++) {
+    if (i) s += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
+    const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)];
+    let tx = b[0] - a[0], ty = b[1] - a[1];
+    const L = Math.hypot(tx, ty) || 1; tx /= L; ty /= L;
+    const d = n(s);
+    out.push([P[i][0] - ty * d, P[i][1] + tx * d]);
+  }
+  return out;
+}
+const line = (x1, y1, x2, y2) => [[x1, y1], [x2, y2]];
+function ell(cx, cy, rx, ry, a0 = 0, a1 = TAU, n = 80, rot = 0) {
+  const p = [], c = Math.cos(rot), s = Math.sin(rot);
+  for (let i = 0; i <= n; i++) {
+    const a = a0 + (a1 - a0) * i / n, x = rx * Math.cos(a), y = ry * Math.sin(a);
+    p.push([cx + x * c - y * s, cy + x * s + y * c]);
+  }
+  return p;
+}
+function rrect(x, y, w, h, r) {
+  const p = [];
+  const arc = (cx, cy, a0) => {
+    for (let i = 0; i <= 8; i++) {
+      const a = a0 + Math.PI / 2 * i / 8;
+      p.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+    }
+  };
+  arc(x + w - r, y + r, -Math.PI / 2);
+  arc(x + w - r, y + h - r, 0);
+  arc(x + r, y + h - r, Math.PI / 2);
+  arc(x + r, y + r, Math.PI);
+  return p;
+}
+function bez(p0, p1, p2, p3, n = 36) {
+  const o = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, u = 1 - t;
+    o.push([
+      u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
+      u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]
+    ]);
+  }
+  return o;
+}
+function smoothClosed(pts, sub = 5) {
+  // Catmull-Rom closed spline for organic hand-drawn contours (coastlines, smoke clouds, canopies)
+  const n = pts.length, out = [];
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+    for (let k = 0; k < sub; k++) {
+      const t = k / sub, t2 = t * t, t3 = t2 * t;
+      const x = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
+      const y = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
+      out.push([x, y]);
+    }
+  }
+  return out;
+}
+const shift = (pts, dx, dy) => pts.map(([x, y]) => [x + dx, y + dy]);
+function pathOf(pts, close = true) {
+  const p = new Path2D();
+  p.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) p.lineTo(pts[i][0], pts[i][1]);
+  if (close) p.closePath();
+  return p;
+}
+function bbox(pts) {
+  let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
+  for (const [x, y] of pts) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); }
+  return [a, b, c, d];
+}
+
+// ---------- fineliner ----------
+function inkDraw(pts, o, prog) {
+  let { w = 3, amp = 1.5, passes = 2, col = INK, closed = false, alpha = 1, dash = null, step = 3, fixedStart = false } = o;
+  w *= 1.2;
+  let base;
+  if (closed) {
+    base = resample(pts.concat([pts[0]]), step);
+    if (!fixedStart) {
+      const st = Math.floor(rr(0, base.length));
+      base = base.slice(st).concat(base.slice(1, st + 1));
+    }
+    base = base.concat(base.slice(1, 2 + Math.floor(base.length * rr(0.02, 0.045))));
+  } else {
+    base = resample(pts, step);
+  }
+  ctx.save();
+  ctx.strokeStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let p = 0; p < passes; p++) {
+    const P = jitter(base, amp * (p ? 1.4 : 1), step);
+    const n = Math.max(2, Math.floor(P.length * prog));
+    const wn = noiseFn(0.22);
+    ctx.globalAlpha = alpha * (p ? 0.5 : 0.94);
+    let s = 0;
+    for (let i = 0; i < n - 1; i += 6) {
+      let on = true;
+      if (dash) on = (s % (dash[0] + dash[1])) < dash[0];
+      const end = Math.min(n - 1, i + 6);
+      for (let j = i + 1; j <= end; j++) s += Math.hypot(P[j][0] - P[j - 1][0], P[j][1] - P[j - 1][1]);
+      if (!on) continue;
+      ctx.beginPath(); ctx.moveTo(P[i][0], P[i][1]);
+      for (let j = i + 1; j <= end; j++) ctx.lineTo(P[j][0], P[j][1]);
+      ctx.lineWidth = w * (p ? 0.62 : 1) * (1 + wn(i * step));
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+// ---------- marker (streaky multiply) ----------
+function markerDraw(clips, o, prog) {
+  const { col = GRY, w = 18, ang = -0.55, gap = 0.62, amp = 2.0, edge = true, op = 'multiply', step = 3 } = o;
+  const region = jitter(clips[0].concat([clips[0][0]]), amp, step);
+  const [x0, y0, x1, y1] = bbox(region), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const R = Math.hypot(x1 - x0, y1 - y0) / 2 + w;
+  const strokes = [];
+  for (let o2 = -R; o2 < R; o2 += w * gap * rr(0.85, 1.15)) {
+    strokes.push([o2, w * rr(0.9, 1.08), rr(-w * 0.22, w * 0.22), rr(-w * 0.3, w * 0.3), rr(-w * 0.3, w * 0.3), rr(-w * 0.1, w * 0.1)]);
+  }
+  ctx.save();
+  ctx.clip(pathOf(region));
+  if (clips.length > 1) {
+    const p = pathOf(region);
+    for (let i = 1; i < clips.length; i++) p.addPath(pathOf(clips[i]));
+    ctx.clip(p, 'evenodd');
+  }
+  ctx.globalCompositeOperation = op;
+  ctx.strokeStyle = col; ctx.lineCap = 'round';
+  ctx.translate(cx, cy); ctx.rotate(ang);
+  const stop = -R + 2 * R * prog;
+  for (const [o2, lw, bow, a, b, c] of strokes) {
+    if (o2 >= stop) break;
+    ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.moveTo(-R + a, o2); ctx.quadraticCurveTo(0, o2 + bow, R + b, o2 + c); ctx.stroke();
+  }
+  ctx.restore();
+  if (edge && prog >= 1) {
+    ctx.save(); ctx.clip(pathOf(region));
+    ctx.globalCompositeOperation = 'multiply'; ctx.strokeStyle = col; ctx.globalAlpha = 0.45;
+    ctx.lineWidth = Math.min(4, w * 0.35); ctx.stroke(pathOf(region));
+    ctx.restore();
+  }
+}
+function mstrokeDraw(pts, o, prog) {
+  const { col = YEL, w = 8, amp = 1, step = 3 } = o;
+  const P = jitter(pts, amp, step);
+  const n = Math.max(2, Math.ceil(P.length * prog));
+  ctx.save();
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.stroke(pathOf(P.slice(0, n), false));
+  ctx.restore();
+}
+
+// ---------- hand lettering along glyph skeletons ----------
+let GLY = null;
+function textLayout(s, x, y, size, o = {}) {
+  const { f = 'PH', align = 'left', jit = 1, sp = 0.98, rot = 0 } = o;
+  ctx.save(); ctx.font = `${size}px ${f}`;
+  const ch = [...s], ws = ch.map(c => ctx.measureText(c).width * sp);
+  ctx.restore();
+  const tot = ws.reduce((a, b) => a + b, 0);
+  let cx = align === 'center' ? -tot / 2 : align === 'right' ? -tot : 0;
+  const G = GLY[f], chars = []; let L = 0;
+  ch.forEach((c, i) => {
+    const dy = rr(-1, 1) * jit * size * 0.03, r = rr(-1, 1) * jit * 0.045, k = rr(-1, 1);
+    const sk = (G.g[c] || []).map(a => { const P = []; for (let j = 0; j < a.length; j += 2) P.push([a[j] * size, a[j + 1] * size]); return P; });
+    const lens = sk.map(plen);
+    const len = lens.reduce((a, b) => a + b, 0) + sk.length * size * 0.12;
+    chars.push({ c, ox: cx, dy, r, sk, lens, len, L0: L });
+    L += len;
+    cx += ws[i] * (1 + k * 0.02);
+  });
+  return { s, x, y, size, f, rot, chars, L, hw: G.hw * size, tot, col: o.col || INK };
+}
+function textDraw(T, prog) {
+  const target = prog * T.L;
+  ctx.save(); ctx.translate(T.x, T.y); ctx.rotate(T.rot);
+  ctx.font = `${T.size}px ${T.f}`; ctx.fillStyle = T.col; ctx.textBaseline = 'alphabetic';
+  for (const C of T.chars) {
+    if (C.L0 >= target) break;
+    const part = target - C.L0;
+    ctx.save(); ctx.translate(C.ox, C.dy); ctx.rotate(C.r);
+    if (part >= C.len || !C.sk.length) { ctx.fillText(C.c, 0, 0); ctx.restore(); continue; }
+    const m = ctx.getTransform();
+    octx.setTransform(1, 0, 0, 1, 0, 0); octx.clearRect(0, 0, W, H);
+    octx.setTransform(m); octx.font = ctx.font; octx.fillStyle = T.col; octx.textBaseline = 'alphabetic';
+    octx.fillText(C.c, 0, 0);
+    octx.globalCompositeOperation = 'destination-in'; octx.lineCap = 'round'; octx.lineJoin = 'round';
+    octx.lineWidth = T.hw * 2.9 + 1.5; octx.strokeStyle = '#000';
+    let left = part;
+    octx.beginPath();
+    for (let k = 0; k < C.sk.length && left > 0; k++) {
+      const P = C.sk[k];
+      octx.moveTo(P[0][0], P[0][1]);
+      if (P.length === 1) octx.lineTo(P[0][0] + 0.1, P[0][1]);
+      for (let j = 1; j < P.length && left > 0; j++) {
+        const d = Math.hypot(P[j][0] - P[j - 1][0], P[j][1] - P[j - 1][1]);
+        if (d <= left) { octx.lineTo(P[j][0], P[j][1]); left -= d; }
+        else {
+          const u = left / d;
+          octx.lineTo(P[j - 1][0] + (P[j][0] - P[j - 1][0]) * u, P[j - 1][1] + (P[j][1] - P[j - 1][1]) * u);
+          left = 0;
+        }
+      }
+      left -= T.size * 0.12;
+    }
+    octx.stroke(); octx.globalCompositeOperation = 'source-over';
+    ctx.restore();
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(OC, 0, 0); ctx.restore();
+  }
+  ctx.restore();
+}
+
+// ---------- stroke timeline ----------
+const EL = [];
+let BSEED = 2026;
+function addEl(t0, d, kind, draw, wx) {
+  EL.push({ t0, d: Math.max(d, 1 / FPS), kind, draw, seed: (BSEED += 7919), wx });
+  return t0 + d;
+}
+const cen = pts => { const b = bbox(pts); return (b[0] + b[2]) / 2; };
+const INK_ = (pts, o, t0, d) => addEl(t0, d, 'pen', p => inkDraw(pts, o, p), cen(pts));
+const MRK = (clips, o, t0, d) => addEl(t0, d, 'marker', p => markerDraw(clips, o, p), cen(clips[0]));
+const MST = (pts, o, t0, d) => addEl(t0, d, 'marker', p => mstrokeDraw(pts, o, p), cen(pts));
+const FILL = (pts, t0) => addEl(t0, 0, 'fill', () => { ctx.save(); ctx.fillStyle = PAPER; ctx.fill(pathOf(pts)); ctx.restore(); }, cen(pts));
+const PAGE_TEXTS = [];
+function TXT(s, x, y, size, o, t0, d) {
+  const T = textLayout(s, x, y, size, o);
+  const end = addEl(t0, d == null ? T.L / (o.cps || 2200) : d, 'write', p => textDraw(T, p), x + (o.align === 'center' ? 0 : T.tot / 2));
+  PAGE_TEXTS.push({ T, t0: EL[EL.length - 1].t0 });
+  return end;
+}
+
+// ---------- sketchnote primitives ----------
+function dropShadow(pts, dx, dy, t0, d = 0.12, o = {}) {
+  MRK([shift(pts, dx, dy), pts], { col: GRY2, w: 12, ...o }, t0, d);
+}
+function box(x, y, w, h, t0, d = 0.34) {
+  const p = rrect(x, y, w, h, 26);
+  dropShadow(p, 9, 10, t0 + d * 0.85, 0.14);
+  FILL(p, t0);
+  return INK_(p, { closed: true, w: 3.1, amp: 1.5 }, t0, d) + 0.08;
+}
+function ribbon(cx, cy, w, h, label, size, t0, o = {}) {
+  const { fill = YEL, arc = 4, f = 'KB', d = 0.32 } = o;
+  const dy = h * 0.34, tl = h * 0.88;
+  for (const sd of [-1, 1]) {
+    const xe = cx + sd * w / 2;
+    const tp = [
+      [xe - sd * h * 0.38, cy - h / 2 + dy],
+      [xe + sd * tl, cy - h / 2 + dy],
+      [xe + sd * (tl - h * 0.34), cy + dy],
+      [xe + sd * tl, cy + h / 2 + dy],
+      [xe - sd * h * 0.38, cy + h / 2 + dy]
+    ];
+    FILL(tp, t0 + d * 0.4);
+    MRK([tp], { col: GRY2, w: 14, ang: 0.9 }, t0 + d * 0.65, d * 0.35);
+    INK_(tp, { closed: true, w: 2.7, amp: 0.9 }, t0 + d * 0.4, d * 0.35);
+    const fold = [[xe, cy + h / 2 - 2], [xe, cy + h / 2 + dy], [xe - sd * h * 0.38, cy + h / 2 + dy]];
+    MRK([fold], { col: GRYD, w: 8, edge: false }, t0 + d * 0.75, d * 0.22);
+  }
+  const body = []; const N = 36;
+  for (let i = 0; i <= N; i++) { const u = i / N; body.push([cx - w / 2 + w * u, cy - h / 2 - arc * Math.sin(Math.PI * u)]); }
+  for (let i = N; i >= 0; i--) { const u = i / N; body.push([cx - w / 2 + w * u, cy + h / 2 - arc * Math.sin(Math.PI * u)]); }
+  FILL(body, t0);
+  if (fill) MRK([body], { col: fill, w: 20 }, t0 + d * 0.45, d * 0.5);
+  INK_(body, { closed: true, w: 3.1, amp: 1.0 }, t0, d * 0.55);
+  let end = t0 + d;
+  if (label) end = TXT(label, cx, cy + size * 0.35 - arc, size, { f, align: 'center', jit: 0.65 }, o.tLabel != null ? o.tLabel : t0 + d * 0.75, o.td || 0.45);
+  return end;
+}
+function fatArrowDown(cx, y1, y2, t0, o = {}) {
+  const hw = o.hw || 15, hh = o.hh || 28, hl = o.hl || 26, d = o.d || 0.28;
+  const p = [
+    [cx - hw, y1], [cx + hw, y1], [cx + hw + 1, y2 - hl],
+    [cx + hh, y2 - hl - 2], [cx, y2], [cx - hh, y2 - hl - 2], [cx - hw - 1, y2 - hl]
+  ];
+  dropShadow(p, 5, 6, t0 + d * 0.7, 0.1, { w: 10 });
+  FILL(p, t0);
+  MRK([p], { col: YEL, w: 14 }, t0 + d * 0.45, d * 0.5);
+  return INK_(p, { closed: true, w: 2.9, amp: 0.8 }, t0, d * 0.65) + d * 0.35;
+}
+function fatArrowDiag(x1, y1, x2, y2, t0, o = {}) {
+  const hw = o.hw || 13, hh = o.hh || 25, hl = o.hl || 26, d = o.d || 0.30;
+  const ang = Math.atan2(y2 - y1, x2 - x1), L = Math.hypot(x2 - x1, y2 - y1);
+  const c = Math.cos(ang), s = Math.sin(ang);
+  const T = (lx, ly) => [x1 + lx * c - ly * s, y1 + lx * s + ly * c];
+  const p = [T(0, -hw), T(L - hl, -hw), T(L - hl - 2, -hh), T(L, 0), T(L - hl - 2, hh), T(L - hl, hw), T(0, hw)];
+  dropShadow(p, 5, 6, t0 + d * 0.7, 0.1, { w: 10 });
+  FILL(p, t0);
+  MRK([p], { col: YEL, w: 13, ang: ang - 0.5 }, t0 + d * 0.45, d * 0.5);
+  return INK_(p, { closed: true, w: 2.8, amp: 0.8 }, t0, d * 0.65) + d * 0.35;
+}
+function arrowHead(x, y, ang, s, o, t0, d = 0.05) {
+  return INK_([
+    [x + Math.cos(ang + 2.6) * s, y + Math.sin(ang + 2.6) * s],
+    [x, y],
+    [x + Math.cos(ang - 2.6) * s, y + Math.sin(ang - 2.6) * s]
+  ], { w: 2.8, amp: 0.4, passes: 1, ...o }, t0, d);
+}
+function inkArrow(pts, o, t0, d) {
+  const P = resample(pts, 3);
+  const e = INK_(P, o, t0, d);
+  const a = P[P.length - 1], b = P[Math.max(0, P.length - 6)];
+  return arrowHead(a[0], a[1], Math.atan2(a[1] - b[1], a[0] - b[0]), o.head || 13, { w: o.w || 2.8 }, e);
+}
+function sparks(cx, cy, r1, r2, angs, t0, d = 0.18, o = {}) {
+  const w = o.w || 6, amp = o.amp || 0.8, step = o.step || 3;
+  angs.forEach((a, i) => MST(
+    line(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1, cx + Math.cos(a) * r2, cy + Math.sin(a) * r2),
+    { w, col: YELD, amp, step }, t0 + i * d * 0.22, d * 0.55
+  ));
+  return t0 + d;
+}
+
+// ---------- custom subject drawings for "Bara di Bawah Gambut" ----------
+
+// 1. Kalimantan / Borneo coastline silhouette (pure natural coastline, NO political borders per DIRECTOR.md §13)
+let KAL_PATH = null;
+function borneoCoastline(cx, cy, s, t0, dCoast = 1.0) {
+  // Real Borneo coastline landmarks normalized around (0, 0), ~330x250 px at s=1
+  const raw = [
+    [-148, -14], [-156, 22], [-134, 62], [-110, 88],          // Tanjung Datu -> Pontianak -> Ketapang
+    [-68, 108], [-44, 114], [-10, 102], [28, 110], [74, 112], // Tanjung Puting -> Sampit -> Banjarmasin
+    [98, 96], [104, 60], [116, 28], [148, 8], [122, -16],     // SE cape -> Balikpapan -> Mangkalihat
+    [136, -46], [164, -64], [140, -90], [108, -108],          // Tarakan -> Dent Peninsula -> NE Sabah
+    [82, -124], [52, -100], [12, -74], [-38, -48], [-92, -26] // Kudat tip -> Brunei bay -> Sarawak -> Datu
+  ].map(([x, y]) => [cx + x * s, cy + y * s]);
+  const coast = smoothClosed(raw, 4);
+  const closed = coast.concat([coast[0]]);
+  KAL_PATH = { P: resample(closed, 3), t0, d: dCoast };
+
+  // Drop shadow & soft paper-grey island mass (no heavy black, pure sketchnote)
+  dropShadow(coast, 10, 11, t0 + dCoast * 0.82, 0.22);
+  FILL(coast, t0);
+  MRK([coast], { col: GRY, w: 20, ang: -0.5 }, t0 + dCoast * 0.68, 0.38);
+  MRK([coast, shift(coast, -14, -14)], { col: GRY2, w: 14, ang: -0.5, edge: false }, t0 + dCoast * 0.9, 0.28);
+  // Coastline outline (fixedStart so ride-the-pen matches the exact fineliner tip!)
+  INK_(coast, { closed: true, fixedStart: true, w: 3.3, amp: 1.3 }, t0, dCoast);
+
+  // Subtle natural river basins (Kapuas, Barito, Mahakam) — pure hydrography, no borders
+  INK_(bez([cx - 122 * s, cy + 28 * s], [cx - 72 * s, cy + 22 * s], [cx - 32 * s, cy + 4 * s], [cx + 8 * s, cy - 12 * s], 24),
+    { w: 1.5, amp: 0.7, passes: 1, alpha: 0.45, col: INK2 }, t0 + dCoast * 0.85, 0.22);
+  INK_(bez([cx + 42 * s, cy + 96 * s], [cx + 46 * s, cy + 56 * s], [cx + 34 * s, cy + 20 * s], [cx + 22 * s, cy - 8 * s], 22),
+    { w: 1.5, amp: 0.7, passes: 1, alpha: 0.45, col: INK2 }, t0 + dCoast * 0.92, 0.22);
+  INK_(bez([cx + 104 * s, cy + 32 * s], [cx + 76 * s, cy + 22 * s], [cx + 56 * s, cy + 4 * s], [cx + 46 * s, cy - 22 * s], 20),
+    { w: 1.5, amp: 0.7, passes: 1, alpha: 0.45, col: INK2 }, t0 + dCoast * 0.98, 0.20);
+}
+
+// 2. Crisp hand-drawn yellow spark/flame icon (the ONE yellow thread)
+function flameIcon(cx, cy, s, t0, d = 0.28) {
+  const outer = bez([cx, cy + 26 * s], [cx - 28 * s, cy + 24 * s], [cx - 32 * s, cy - 8 * s], [cx - 2 * s, cy - 42 * s], 24)
+    .concat(bez([cx - 2 * s, cy - 42 * s], [cx + 12 * s, cy - 18 * s], [cx + 32 * s, cy - 4 * s], [cx + 24 * s, cy + 16 * s], 24))
+    .concat(bez([cx + 24 * s, cy + 16 * s], [cx + 18 * s, cy + 26 * s], [cx + 8 * s, cy + 26 * s], [cx, cy + 26 * s], 10));
+  const inner = bez([cx, cy + 20 * s], [cx - 12 * s, cy + 18 * s], [cx - 12 * s, cy + 2 * s], [cx + 1 * s, cy - 14 * s], 16)
+    .concat(bez([cx + 1 * s, cy - 14 * s], [cx + 14 * s, cy + 2 * s], [cx + 12 * s, cy + 18 * s], [cx, cy + 20 * s], 16));
+  FILL(outer, t0);
+  MRK([outer], { col: YEL, w: 14 * s + 4, ang: -0.7 }, t0 + d * 0.2, d * 0.55);
+  MRK([inner], { col: YELD, w: 8 * s + 3, ang: -0.7, edge: false }, t0 + d * 0.45, d * 0.35);
+  INK_(outer, { closed: true, w: 2.7, amp: 0.7 }, t0, d * 0.55);
+  sparks(cx, cy - 6 * s, 32 * s, 48 * s, [-2.45, -1.85, -1.25, -0.65], t0 + d * 0.55, 0.24, { w: 5.5 * s + 1 });
+}
+
+// 3. Hand-drawn Borneo rainforest Dipterocarp tree (fineliner + 3-tone grey marker)
+function dipterocarpTree(cx, groundY, h, s, t0, d = 0.42, singed = false) {
+  const tw = 11 * s;
+  // Trunk with buttress roots
+  const trunk = [
+    [cx - tw * 1.9, groundY], [cx - tw * 0.85, groundY - h * 0.24], [cx - tw * 0.62, groundY - h * 0.72],
+    [cx + tw * 0.62, groundY - h * 0.72], [cx + tw * 0.85, groundY - h * 0.24], [cx + tw * 1.9, groundY]
+  ];
+  FILL(trunk, t0);
+  MRK([trunk], { col: GRY2, w: 9, ang: 1.4, edge: false }, t0 + d * 0.35, d * 0.35);
+  INK_(trunk, { closed: false, w: 2.5, amp: 0.7 }, t0, d * 0.42);
+  // Branches
+  INK_(line(cx - 2 * s, groundY - h * 0.58, cx - 26 * s, groundY - h * 0.78), { w: 2.1, amp: 0.4, passes: 1 }, t0 + d * 0.28, d * 0.18);
+  INK_(line(cx + 2 * s, groundY - h * 0.54, cx + 24 * s, groundY - h * 0.75), { w: 2.1, amp: 0.4, passes: 1 }, t0 + d * 0.32, d * 0.18);
+
+  // Layered multi-lobe canopy
+  const cy = groundY - h * 0.84;
+  const lobes = singed
+    ? [[cx - 24 * s, cy + 10 * s, 28 * s, 20 * s], [cx + 16 * s, cy + 6 * s, 24 * s, 18 * s], [cx - 2 * s, cy - 10 * s, 30 * s, 20 * s]]
+    : [[cx - 34 * s, cy + 12 * s, 34 * s, 24 * s], [cx + 34 * s, cy + 10 * s, 32 * s, 23 * s], [cx, cy - 12 * s, 44 * s, 28 * s]];
+  lobes.forEach(([lx, ly, rx, ry], i) => {
+    const p = ell(lx, ly, rx, ry, 0, TAU, 44);
+    FILL(p, t0 + d * (0.35 + i * 0.08));
+    MRK([p], { col: singed ? GRY2 : GRY, w: 12 * s + 4, ang: -0.5 }, t0 + d * (0.5 + i * 0.08), d * 0.32);
+    MRK([p, shift(p, -8 * s, -9 * s)], { col: GRY2, w: 10 * s + 3, ang: -0.5, edge: false }, t0 + d * (0.62 + i * 0.06), d * 0.25);
+    INK_(p, { closed: true, w: 2.4, amp: 1.0 }, t0 + d * (0.38 + i * 0.08), d * 0.3);
+  });
+}
+
+// 4. Micro-world inside the 10x Dive into PEAT_CORE (proportional fine strokes per STYLE.md §9!)
+const PEAT = { x: 605, y: 856 };
+function peatMicro(cx, cy, t0) {
+  const th = { w: 0.42, amp: 0.12, passes: 2, step: 0.6 };
+  const th1 = { w: 0.30, amp: 0.09, passes: 1, step: 0.6 };
+
+  // Subtle subterranean peat soil cavities & strata at micro scale
+  const cav1 = ell(cx - 46, cy + 8, 26, 12, 0, TAU, 36, -0.1);
+  const cav2 = ell(cx + 42, cy - 6, 28, 13, 0, TAU, 36, 0.14);
+  const strata = [[cx - 82, cy - 28], [cx + 82, cy - 28], [cx + 82, cy + 34], [cx - 82, cy + 34]];
+  MRK([strata], { col: GRY, w: 5.5, ang: -0.1, amp: 0.3, edge: false, step: 1.2 }, t0 - 0.1, 0.35);
+  MRK([cav1], { col: GRY2, w: 3.2, ang: -0.3, amp: 0.25, edge: false, step: 0.9 }, t0 + 0.05, 0.28);
+  MRK([cav2], { col: GRY2, w: 3.2, ang: 0.2, amp: 0.25, edge: false, step: 0.9 }, t0 + 0.12, 0.28);
+
+  // Horizontal subterranean peat strata fissures
+  for (let i = 0; i < 6; i++) {
+    const yy = cy - 26 + i * 11;
+    INK_(bez([cx - 72 + (i % 2) * 8, yy], [cx - 24, yy - 1.5], [cx + 22, yy + 1.8], [cx + 72 - (i % 2) * 6, yy - 0.5], 24),
+      { ...th1, col: INK2, alpha: 0.45 }, t0 + i * 0.04, 0.22);
+  }
+
+  // Tangled underground dry peat roots (left, center, right branching from surface)
+  const roots = [
+    bez([cx - 6, cy - 42], [cx - 12, cy - 22], [cx - 32, cy - 10], [cx - 68, cy - 4], 28),
+    bez([cx - 14, cy - 20], [cx - 24, cy - 2], [cx - 46, cy + 12], [cx - 62, cy + 24], 24),
+    bez([cx + 4, cy - 42], [cx + 10, cy - 18], [cx + 34, cy - 8], [cx + 70, cy + 2], 28),
+    bez([cx + 12, cy - 18], [cx + 26, cy + 2], [cx + 44, cy + 14], [cx + 66, cy + 22], 24),
+    bez([cx - 2, cy - 34], [cx - 4, cy - 8], [cx + 8, cy + 8], [cx + 22, cy + 28], 24),
+    bez([cx - 28, cy - 10], [cx - 16, cy + 4], [cx - 12, cy + 16], [cx - 24, cy + 30], 20)
+  ];
+  roots.forEach((r, i) => INK_(r, th, t0 + 0.05 + i * 0.08, 0.36));
+
+  // THE YELLOW EMBER VEIN smoldering horizontally through buried roots!
+  const emberZone1 = ell(cx - 24, cy + 4, 24, 9.5, 0, TAU, 36, -0.15);
+  const emberZone2 = ell(cx + 22, cy + 3, 28, 10.5, 0, TAU, 36, 0.12);
+  const emberCore = ell(cx, cy + 2, 18, 9, 0, TAU, 36, 0.02);
+  MRK([emberZone1], { col: YEL, w: 3.6, ang: -0.4, amp: 0.25, edge: false, step: 0.8 }, t0 + 0.25, 0.42);
+  MRK([emberCore], { col: YEL, w: 3.8, ang: -0.4, amp: 0.25, edge: false, step: 0.8 }, t0 + 0.42, 0.40);
+  MRK([emberZone2], { col: YEL, w: 3.6, ang: 0.3, amp: 0.25, edge: false, step: 0.8 }, t0 + 0.58, 0.45);
+  // Creeping bright dark-yellow glowing filament along the root bed
+  MST(bez([cx - 56, cy + 6], [cx - 26, cy - 2], [cx + 12, cy + 8], [cx + 58, cy + 1], 32),
+    { col: YELD, w: 2.2, amp: 0.25, step: 0.8 }, t0 + 0.45, 0.72);
+  // Micro ember sparks & heat wisps rising toward surface cracks
+  sparks(cx - 18, cy + 2, 7, 13, [-2.5, -1.7, -0.8], t0 + 0.78, 0.22, { w: 1.1, amp: 0.12, step: 0.6 });
+  sparks(cx + 26, cy + 3, 7, 13, [-2.2, -1.3, -0.4], t0 + 0.98, 0.22, { w: 1.1, amp: 0.12, step: 0.6 });
+  for (let i = 0; i < 4; i++) {
+    const sx = cx - 34 + i * 22;
+    INK_(bez([sx, cy - 4], [sx - 3, cy - 15], [sx + 4, cy - 25], [sx - 1, cy - 36], 18),
+      { ...th1, col: INK2, alpha: 0.55, dash: [2.2, 1.8] }, t0 + 0.85 + i * 0.1, 0.32);
+  }
+
+  // Paper-backed clean strip inside the dive so micro-notes have crisp readability
+  const strip = rrect(cx - 56, cy - 35, 112, 23, 4);
+  FILL(strip, t0 + 0.02);
+  MRK([strip], { col: YEL, w: 4.0, ang: -0.2, amp: 0.2, edge: false, step: 0.8 }, t0 + 0.08, 0.25);
+  INK_(strip, { ...th1, closed: true, alpha: 0.75 }, t0 + 0.04, 0.24);
+
+  // Micro-notes (tiny in world space -> huge & razor-sharp inside 10x dive!)
+  TXT('BARA GAMBUT', cx, cy - 20.5, 10.5, { f: 'KB', align: 'center', jit: 0.35 }, t0 + 0.04, 0.55);
+  const subStrip = rrect(cx - 50, cy + 19, 100, 11, 2.5);
+  FILL(subStrip, t0 + 0.08);
+  TXT('akar kering membara', cx, cy + 26.8, 5.4, { f: 'PH', align: 'center', col: INK, jit: 0.25 }, t0 + 0.10, 0.62);
+}
+
+// 5. Layered billowing smoke clouds + obscured sun + anatomical lungs icon (Blok 3)
+function smokeAndLungs(t0) {
+  // Glowing yellow ember source at base of smoke plume
+  const emberBase = ell(1155, 386, 46, 15, 0, TAU, 36);
+  FILL(emberBase, t0);
+  MRK([emberBase], { col: YEL, w: 14, ang: -0.2 }, t0 + 0.06, 0.22);
+  MRK([ell(1155, 386, 26, 8, 0, TAU, 24)], { col: YELD, w: 10, edge: false }, t0 + 0.16, 0.16);
+  INK_(emberBase, { closed: true, w: 2.5, amp: 0.9 }, t0, 0.22);
+  sparks(1155, 372, 18, 34, [-2.4, -1.7, -1.0], t0 + 0.18, 0.22, { w: 5 });
+
+  // Sun partly obscured behind smoke (upper-left of Blok 3)
+  const sunC = ell(1148, 178, 42, 42, 0, TAU, 48);
+  FILL(sunC, t0 + 0.08);
+  MRK([sunC], { col: YEL, w: 16, ang: -0.4 }, t0 + 0.14, 0.24);
+  INK_(sunC, { closed: true, w: 2.6, amp: 0.7 }, t0 + 0.08, 0.22);
+  for (let i = 0; i < 8; i++) {
+    const a = -Math.PI + i * (Math.PI / 5.5) - 0.3;
+    INK_(line(1148 + Math.cos(a) * 50, 178 + Math.sin(a) * 50, 1148 + Math.cos(a) * 66, 178 + Math.sin(a) * 66),
+      { w: 2.2, amp: 0.4, passes: 1 }, t0 + 0.22 + i * 0.02, 0.10);
+  }
+
+  // Three overlapping hand-drawn smoke plumes using all 3 grey marker strengths
+  const cloud1 = smoothClosed([
+    [1135, 356], [1112, 312], [1142, 272], [1195, 258], [1252, 278],
+    [1262, 326], [1220, 358], [1172, 368]
+  ], 4);
+  const cloud2 = smoothClosed([
+    [1182, 272], [1165, 214], [1212, 162], [1285, 148], [1358, 168],
+    [1392, 222], [1365, 278], [1295, 294], [1230, 292]
+  ], 4);
+  const cloud3 = smoothClosed([
+    [1318, 228], [1338, 152], [1412, 108], [1504, 118], [1554, 174],
+    [1540, 244], [1474, 282], [1396, 278]
+  ], 4);
+  const clouds = [
+    [cloud1, GRYD, 0.18],
+    [cloud2, GRY2, 0.36],
+    [cloud3, GRY, 0.54]
+  ];
+  clouds.forEach(([cl, col, dt]) => {
+    FILL(cl, t0 + dt);
+    MRK([cl], { col, w: 22, ang: -0.55 }, t0 + dt + 0.10, 0.38);
+    MRK([cl, shift(cl, -14, -14)], { col: GRY2, w: 14, ang: -0.55, edge: false }, t0 + dt + 0.24, 0.28);
+    INK_(cl, { closed: true, w: 2.8, amp: 1.3 }, t0 + dt, 0.34);
+  });
+  // Curling internal smoke swirls
+  INK_(bez([1220, 232], [1248, 200], [1298, 206], [1310, 238], 20), { w: 2.1, amp: 0.6, passes: 1, col: INK2 }, t0 + 0.72, 0.22);
+  INK_(bez([1395, 186], [1428, 152], [1478, 160], [1492, 198], 20), { w: 2.1, amp: 0.6, passes: 1, col: INK2 }, t0 + 0.82, 0.22);
+
+  // Clean hand-drawn lungs icon on the right (impact on breathing / air)
+  const lx = 1688, ly = 266;
+  // Trachea
+  const trach = rrect(lx - 10, ly - 104, 20, 68, 6);
+  FILL(trach, t0 + 0.45);
+  MRK([trach], { col: GRY2, w: 10, ang: 0.1, edge: false }, t0 + 0.58, 0.18);
+  INK_(trach, { closed: true, w: 2.6, amp: 0.5 }, t0 + 0.45, 0.22);
+  for (let i = 0; i < 4; i++) {
+    INK_(line(lx - 8, ly - 92 + i * 14, lx + 8, ly - 92 + i * 14), { w: 1.6, amp: 0.2, passes: 1 }, t0 + 0.58 + i * 0.03, 0.08);
+  }
+  // Left & right lung lobes
+  const lobeL = smoothClosed([
+    [lx - 14, ly - 40], [lx - 58, ly - 32], [lx - 88, ly + 18], [lx - 86, ly + 82],
+    [lx - 48, ly + 96], [lx - 16, ly + 72], [lx - 14, ly + 12]
+  ], 4);
+  const lobeR = smoothClosed([
+    [lx + 14, ly - 40], [lx + 58, ly - 32], [lx + 88, ly + 18], [lx + 86, ly + 82],
+    [lx + 48, ly + 96], [lx + 16, ly + 72], [lx + 14, ly + 12]
+  ], 4);
+  [lobeL, lobeR].forEach((lb, i) => {
+    dropShadow(lb, 7, 8, t0 + 0.78 + i * 0.08, 0.14);
+    FILL(lb, t0 + 0.56 + i * 0.10);
+    MRK([lb], { col: GRY, w: 16, ang: -0.5 }, t0 + 0.68 + i * 0.10, 0.28);
+    MRK([lb, shift(lb, -10, -10)], { col: GRY2, w: 12, ang: -0.5, edge: false }, t0 + 0.80 + i * 0.08, 0.22);
+    INK_(lb, { closed: true, w: 2.9, amp: 0.8 }, t0 + 0.56 + i * 0.10, 0.30);
+  });
+  // Smoke wisps drifting from cloud3 toward the airway
+  [[1556, 176, 1662, 168], [1564, 206, 1656, 206]].forEach(([x1, y1, x2, y2], i) => {
+    INK_(bez([x1, y1], [x1 + 36, y1 - 14], [x2 - 34, y2 + 12], [x2, y2], 18),
+      { w: 2.0, amp: 0.5, passes: 1, dash: [8, 6], col: INK2 }, t0 + 0.90 + i * 0.10, 0.25);
+  });
+}
+
+// 6. Canal-blocking dam & water droplets extinguishing ember (Blok 4)
+function canalBlock(cx, cy, t0) {
+  // Left & right earthen peat banks
+  const bankL = [[cx - 140, cy - 10], [cx - 58, cy - 10], [cx - 42, cy + 72], [cx - 140, cy + 72]];
+  const bankR = [[cx + 58, cy - 10], [cx + 140, cy - 10], [cx + 140, cy + 72], [cx + 42, cy + 72]];
+  [bankL, bankR].forEach((bk, i) => {
+    FILL(bk, t0 + i * 0.06);
+    MRK([bk], { col: GRY2, w: 14, ang: -0.35 }, t0 + 0.12 + i * 0.06, 0.25);
+    INK_(bk, { closed: true, w: 2.6, amp: 0.8 }, t0 + i * 0.06, 0.24);
+  });
+  // Wooden canal-blocking dam planks across the center channel
+  for (let i = 0; i < 4; i++) {
+    const px = cx - 44 + i * 23;
+    const plank = rrect(px, cy - 28, 19, 98, 4);
+    FILL(plank, t0 + 0.18 + i * 0.04);
+    MRK([plank], { col: GRYD, w: 9, ang: 1.5, edge: false }, t0 + 0.26 + i * 0.04, 0.16);
+    INK_(plank, { closed: true, w: 2.3, amp: 0.45 }, t0 + 0.18 + i * 0.04, 0.18);
+  }
+  // Rising calm water surface waves behind the dam
+  for (let i = 0; i < 3; i++) {
+    const wy = cy + 8 + i * 16;
+    INK_(bez([cx - 56, wy], [cx - 20, wy - 7], [cx + 20, wy + 7], [cx + 56, wy], 20),
+      { w: 2.2, amp: 0.4, passes: 1 }, t0 + 0.42 + i * 0.06, 0.18);
+  }
+  // Three clean teardrop water droplets falling from above to wet the peat
+  const drops = [[cx - 46, cy - 84, 13], [cx, cy - 104, 16], [cx + 46, cy - 78, 12]];
+  drops.forEach(([dx, dy, r], i) => {
+    const dp = [[dx, dy - r * 1.9]]
+      .concat(bez([dx, dy - r * 1.9], [dx + r * 1.2, dy - r * 0.4], [dx + r * 1.15, dy + r * 0.9], [dx, dy + r], 16))
+      .concat(bez([dx, dy + r], [dx - r * 1.15, dy + r * 0.9], [dx - r * 1.2, dy - r * 0.4], [dx, dy - r * 1.9], 16));
+    FILL(dp, t0 + 0.34 + i * 0.08);
+    MRK([dp], { col: GRY, w: 10, ang: -0.5 }, t0 + 0.44 + i * 0.08, 0.16);
+    MRK([dp, shift(dp, -4, -5)], { col: GRY2, w: 7, ang: -0.5, edge: false }, t0 + 0.52 + i * 0.06, 0.12);
+    INK_(dp, { closed: true, w: 2.5, amp: 0.45 }, t0 + 0.34 + i * 0.08, 0.20);
+  });
+  // Small sprout emerging on the wet left peat bank (hope & restoration!)
+  INK_(bez([cx - 100, cy - 10], [cx - 102, cy - 34], [cx - 96, cy - 52], [cx - 94, cy - 64], 16),
+    { w: 2.5, amp: 0.4, passes: 1 }, t0 + 0.56, 0.18);
+  const lf1 = bez([cx - 98, cy - 36], [cx - 122, cy - 50], [cx - 124, cy - 68], [cx - 104, cy - 60], 14)
+    .concat(bez([cx - 104, cy - 60], [cx - 100, cy - 48], [cx - 98, cy - 40], [cx - 98, cy - 36], 10));
+  const lf2 = bez([cx - 95, cy - 48], [cx - 72, cy - 62], [cx - 68, cy - 78], [cx - 88, cy - 68], 14)
+    .concat(bez([cx - 88, cy - 68], [cx - 93, cy - 58], [cx - 95, cy - 52], [cx - 95, cy - 48], 10));
+  [lf1, lf2].forEach((lf, i) => {
+    FILL(lf, t0 + 0.64 + i * 0.08);
+    MRK([lf], { col: GRY2, w: 8, edge: false }, t0 + 0.72 + i * 0.06, 0.12);
+    INK_(lf, { closed: true, w: 2.2, amp: 0.35 }, t0 + 0.64 + i * 0.08, 0.16);
+  });
+}
+
+// ================= BUILD THE 15-SECOND FILM PAGE =================
+let CUE = {};
+function buildPage() {
+  SEED = 73;
+
+  // ---- BLOK 1 (Top-Left, 0.0 - 3.55 s): Kalimantan coastline + yellow spark + title banner ----
+  borneoCoastline(480, 314, 1.0, 0.05, 1.02);
+  ribbon(480, 118, 444, 62, 'API KALIMANTAN', 40, 0.78, { d: 0.34, tLabel: 1.08, td: 0.58 });
+  flameIcon(468, 360, 0.85, CUE.spark, 0.32);
+  TXT('hutan & lahan', 480, 474, 28, { f: 'PH', align: 'center', col: INK2 }, 1.18, 0.45);
+
+  // ---- CONNECTOR 1 -> 2 ----
+  fatArrowDown(480, 496, 558, CUE.s2 - 0.12, { d: 0.32 });
+
+  // ---- BLOK 2 (Bottom-Left, 3.55 - 6.20 s): Forest + 3m Peat cross-section ----
+  const t2 = CUE.s2;
+  box(96, 566, 768, 438, t2, 0.38);
+
+  // Surface cut line & underground 3m peat layer
+  const groundY = 772;
+  const peatRect = [[132, groundY], [828, groundY], [828, 926], [132, 926]];
+  const peatDeep = [[132, 836], [828, 836], [828, 926], [132, 926]];
+  MRK([peatRect], { col: GRY, w: 22, ang: -0.05, edge: false }, t2 + 0.36, 0.44);
+  MRK([peatDeep], { col: GRY2, w: 20, ang: 0.04, edge: false }, t2 + 0.56, 0.42);
+  // Wavy ground line
+  INK_(bez([130, groundY], [320, groundY - 6], [560, groundY + 6], [830, groundY - 2], 40),
+    { w: 3.2, amp: 1.0 }, t2 + 0.25, 0.42);
+  // Subtle organic peat fiber lines
+  [[160, 804, 490], [210, 892, 515], [685, 812, 810], [690, 886, 805]].forEach(([x1, y, x2], i) => {
+    INK_(line(x1, y, x2, y + (i % 2 ? 3 : -3)), { w: 1.6, amp: 0.8, passes: 1, col: INK2, alpha: 0.55 }, t2 + 0.65 + i * 0.08, 0.22);
+  });
+
+  // Borneo rainforest trees standing on the peat
+  dipterocarpTree(228, groundY, 152, 0.92, t2 + 0.32, 0.46, false);
+  dipterocarpTree(366, groundY, 174, 1.04, t2 + 0.50, 0.48, false);
+  dipterocarpTree(502, groundY, 138, 0.86, t2 + 0.72, 0.44, true);
+  dipterocarpTree(738, groundY, 162, 0.96, t2 + 0.84, 0.46, false);
+
+  // 3m GAMBUT vertical dimension bracket + paper-backed bold label
+  INK_(line(156, groundY + 8, 156, 922), { w: 2.4, amp: 0.5, passes: 1 }, t2 + 0.42, 0.22);
+  INK_(line(146, groundY + 8, 166, groundY + 8), { w: 2.2, amp: 0.3, passes: 1 }, t2 + 0.52, 0.08);
+  INK_(line(146, 922, 166, 922), { w: 2.2, amp: 0.3, passes: 1 }, t2 + 0.56, 0.08);
+  const pill3m = rrect(176, 828, 198, 48, 10);
+  FILL(pill3m, t2 + 0.34);
+  TXT('3m GAMBUT', 275, 864, 34, { f: 'KB', align: 'center', jit: 0.5 }, 3.90, 0.46);
+  TXT('masuk gambut', 480, 976, 27, { f: 'PH', align: 'center', col: INK2 }, 3.90, 0.46);
+
+  // Yellow surface spark creeps down into PEAT_CORE (visual bridge to 10x Dive!)
+  flameIcon(605, 744, 0.62, t2 + 1.15, 0.32);
+  MST(bez([605, 766], [596, 794], [614, 818], [PEAT.x, PEAT.y - 12], 24),
+    { col: YELD, w: 9, amp: 1.4 }, t2 + 1.45, 0.52);
+  // Dashed inspection ring around PEAT_CORE (guides the eye into the 10x dive)
+  INK_(ell(PEAT.x, PEAT.y, 64, 52, 0, TAU, 60),
+    { closed: true, w: 2.2, amp: 0.7, dash: [9, 7], col: INK2, alpha: 0.75 }, t2 + 1.85, 0.38);
+
+  // ---- SIGNATURE 10x DIVE MICRO-WORLD (6.70 - 9.50 s) ----
+  peatMicro(PEAT.x, PEAT.y, CUE.micro);
+
+  // ---- CONNECTOR 2 -> 3 (across airy dot-grid center) ----
+  inkArrow(bez([868, 694], [952, 622], [964, 484], [1036, 408], 32),
+    { w: 2.6, amp: 0.9, dash: [11, 8], head: 14, col: INK2 }, CUE.whip - 0.15, 0.45);
+  fatArrowDiag(914, 578, 990, 476, CUE.whip + 0.08, { d: 0.32 });
+
+  // ---- BLOK 3 (Top-Right, 9.95 - 11.80 s): Billowing Smoke + Sun + Lungs ----
+  const t4 = CUE.s4;
+  smokeAndLungs(t4);
+  MST(bez([1282, 444], [1375, 434], [1480, 436], [1574, 444], 24),
+    { col: YEL, w: 40, amp: 1.5 }, t4 + 0.08, 0.28);
+  TXT('KABUT ASAP', 1427, 456, 46, { f: 'KB', align: 'center', jit: 0.55 }, 10.05, 0.48);
+  TXT('udara & iklim', 1427, 496, 28, { f: 'PH', align: 'center', col: INK2 }, 10.45, 0.45);
+
+  // ---- CONNECTOR 3 -> 4 ----
+  fatArrowDown(1427, 524, 590, CUE.pull + 0.05, { d: 0.30 });
+
+  // ---- BLOK 4 (Bottom-Right, 11.80 - 15.00 s): Pull-back Poster + Canal Blocking + JAGA GAMBUT ----
+  const tp = CUE.pull;
+  box(1036, 600, 782, 404, tp + 0.15, 0.42);
+  canalBlock(1224, 808, tp + 0.28);
+  MST(bez([1420, 760], [1510, 750], [1615, 752], [1710, 760], 24),
+    { col: YEL, w: 42, amp: 1.5 }, 12.50, 0.32);
+  TXT('JAGA GAMBUT', 1565, 772, 46, { f: 'KB', align: 'center', jit: 0.55 }, 12.60, 0.52);
+  TXT('basahi lahan', 1565, 830, 28, { f: 'PH', align: 'center', col: INK2 }, 12.65, 0.46);
+  TXT('cegah bara', 1565, 868, 28, { f: 'PH', align: 'center', col: INK2 }, 12.75, 0.44);
+
+  // Closing native move: bold dark-yellow marker loop around JAGA GAMBUT + 3 closing sparks
+  MST(ell(1565, 758, 166, 46, -0.35, -0.35 + TAU * 1.05, 72),
+    { col: YELD, w: 7.5, amp: 2.0 }, CUE.loop, 0.55);
+  sparks(1742, 724, 10, 26, [-0.95, -0.35, 0.25], CUE.loop + 0.42, 0.22, { w: 5.5 });
+}
+
+// ---------- camera: one world -> screen function ----------
+const CAM = [
+  [0.00, 460, 320, 2.35],
+  ['follow', 0.05, 0.92, 2.35],
+  [1.06, 480, 290, 2.05],
+  [3.55, 480, 290, 2.05],                  // S1 hold on Blok 1 (API KALIMANTAN)
+  [3.88, 480, 785, 2.05],
+  [6.20, 480, 785, 2.05],                  // S2 hold on Blok 2 (3m GAMBUT)
+  [6.65, PEAT.x, PEAT.y, 9.8],             // S3 10x Dive into PEAT_CORE
+  [9.50, PEAT.x, PEAT.y, 10.2],            // slow push inside dive (BARA GAMBUT)
+  [9.95, 1430, 300, 2.05, 'whip'],         // S4 quintic whip across empty dots to Blok 3
+  [11.80, 1430, 300, 2.05],                // hold on Blok 3 (KABUT ASAP)
+  [12.60, 960, 540, 0.96],                 // S5 smooth pull-back to whole poster
+  [15.00, 960, 540, 0.96]                  // S6 poster hold + closing yellow loop
+];
+const toScreen = (c, x, y) => [(x - c.x) * c.z + W / 2, (y - c.y) * c.z + H / 2];
+
+function keyCam(t) {
+  const K = CAM.filter(k => k[0] !== 'follow');
+  let i = 0;
+  while (i < K.length - 2 && t >= K[i + 1][0]) i++;
+  const a = K[i], b = K[i + 1];
+  if (b[0] <= a[0]) return { x: b[1], y: b[2], z: b[3] };
+  let u = clamp((t - a[0]) / (b[0] - a[0]));
+  u = b[4] === 'whip'
+    ? (u < 0.5 ? 16 * Math.pow(u, 5) : 1 - Math.pow(-2 * u + 2, 5) / 2)
+    : eio(u);
+  const z = Math.exp(lerp(Math.log(a[3]), Math.log(b[3]), u));
+  const wa = 1 / a[3], wb = 1 / b[3];
+  const k = Math.abs(wa - wb) < 1e-6 ? u : (1 / z - wa) / (wb - wa);
+  const kk = Math.abs(Math.log(a[3] / b[3])) > 0.5 ? k : u;
+  return { x: lerp(a[1], b[1], kk), y: lerp(a[2], b[2], kk), z };
+}
+
+function penTip(p) {
+  const P = KAL_PATH.P;
+  const i = clamp(p) * (P.length - 1), j = Math.floor(i), f = i - j;
+  const q = P[Math.min(P.length - 1, j + 1)];
+  return [lerp(P[j][0], q[0], f), lerp(P[j][1], q[1], f)];
+}
+
+function cam(t) {
+  const F = CAM.find(k => k[0] === 'follow');
+  const base = keyCam(t);
+  const OUT = 0.28;
+  if (!F || !KAL_PATH || t > F[2] + OUT) return base;
+  const tc = clamp(t, F[1], F[2]);
+  const p = (tc - KAL_PATH.t0) / KAL_PATH.d;
+  const a = penTip(p - 0.04), b = penTip(p - 0.09);
+  // Subtle ride-the-pen: blend 45% toward the pen tip around island center so framing stays balanced
+  const tx = lerp(480, (a[0] + b[0]) / 2, 0.45);
+  const ty = lerp(314, (a[1] + b[1]) / 2, 0.45);
+  const w = t <= F[2] ? 1 : 1 - eio((t - F[2]) / OUT);
+  return {
+    x: lerp(base.x, tx, w),
+    y: lerp(base.y, ty, w),
+    z: Math.exp(lerp(Math.log(base.z), Math.log(F[3]), w))
+  };
+}
+
+// ---------- dot-grid paper anchored to world space ----------
+let GRAIN = null;
+const GX0 = -400, GY0 = -300, GS = 1.4;
+function makeGrain() {
+  GRAIN = document.createElement('canvas');
+  GRAIN.width = Math.round(2720 * GS);
+  GRAIN.height = Math.round(1680 * GS);
+  const g = GRAIN.getContext('2d');
+  SEED = 17;
+  for (let i = 0; i < 55000; i++) {
+    g.fillStyle = `rgba(90,80,60,${rr(0.015, 0.048)})`;
+    g.fillRect(rr(0, GRAIN.width), rr(0, GRAIN.height), rr(0.8, 2.4), rr(0.8, 2.4));
+  }
+}
+function paper(c) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = PAPER;
+  ctx.fillRect(0, 0, W, H);
+  ctx.setTransform(c.z, 0, 0, c.z, W / 2 - c.x * c.z, H / 2 - c.y * c.z);
+  ctx.drawImage(GRAIN, GX0, GY0, GRAIN.width / GS, GRAIN.height / GS);
+  const x0 = c.x - W / 2 / c.z, x1 = c.x + W / 2 / c.z;
+  const y0 = c.y - H / 2 / c.z, y1 = c.y + H / 2 / c.z;
+  ctx.fillStyle = DOT;
+  const st = 26;
+  for (let y = Math.floor((y0 - 13) / st) * st + 13; y < y1 + st; y += st) {
+    for (let x = Math.floor((x0 - 13) / st) * st + 13; x < x1 + st; x += st) {
+      ctx.beginPath(); ctx.arc(x, y, 1.3, 0, TAU); ctx.fill();
+    }
+  }
+}
+
+// ---------- reading-time contract for readcheck.mjs ----------
+window.TEXTS = t => {
+  t += FROM;
+  const c = cam(t), out = [];
+  PAGE_TEXTS.forEach(({ T, t0 }, i) => {
+    if (t < t0) return;
+    const x0 = T.x + T.chars[0].ox, x1 = x0 + T.tot;
+    const y0 = T.y - T.size * 0.85, y1 = T.y + T.size * 0.3;
+    const [a0, b0] = toScreen(c, x0, y0), [a1, b1] = toScreen(c, x1, y1);
+    out.push({ id: 'p' + i, text: T.s, x0: a0, y0: b0, x1: a1, y1: b1 });
+  });
+  return out;
+};
+
+// ---------- render ----------
+const QS = new URLSearchParams(location.search);
+const FROM = +(QS.get('from') || 0), TO = +(QS.get('to') || 15.0);
+window.DUR = TO - FROM;
+window.render = function (t) { renderFilm(t + FROM); };
+function renderFilm(t) {
+  const f = Math.round(t * FPS);
+  BOIL = Math.floor(f / 2) % 3;
+  const c = cam(t);
+  paper(c);
+  for (const e of EL) {
+    if (t < e.t0) continue;
+    SEED = e.seed;
+    e.draw(clamp((t - e.t0) / e.d));
+  }
+}
+window.CAMAT = cam;
+
+async function boot() {
+  document.documentElement.style.background = document.body.style.background = PAPER;
+  const [gly, tl] = await Promise.all([
+    fetch('glyphs.json').then(r => r.json()),
+    fetch('timeline.json').then(r => r.json())
+  ]);
+  GLY = gly;
+  CUE = tl.cues;
+  await Promise.all(['KB', 'PH'].map(f => document.fonts.load(`40px ${f}`, 'Ag')));
+  makeGrain();
+  buildPage();
+  window.EV = EL.filter(e => e.kind !== 'fill').map(e => {
+    const c = cam(e.t0 + e.d / 2), x = toScreen(c, e.wx, 0)[0];
+    return { t: +e.t0.toFixed(4), type: e.kind, d: +e.d.toFixed(4), pan: +clamp((x / W) * 2 - 1, -1, 1).toFixed(3) };
+  });
+  for (const [k, v] of Object.entries(CUE)) window.EV.push({ t: v, type: 'cue', name: k });
+  window.CUE = CUE;
+  window.render(0);
+  window.READY = true;
+}
+boot();
+</script>
+</body></html>

@@ -1,0 +1,82 @@
+name: Render Final Film (15s 1080p MP4)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  render-film:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout film repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22 & Python 3.12
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install FFmpeg 7+ static build
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -sfL "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n7.1-latest-linux64-gpl-7.1.tar.xz" -o /tmp/ffmpeg.tar.xz
+          tar -xf /tmp/ffmpeg.tar.xz -C /tmp
+          cp /tmp/ffmpeg-n7.1-latest-linux64-gpl-7.1/bin/ffmpeg "$HOME/.local/bin/"
+          cp /tmp/ffmpeg-n7.1-latest-linux64-gpl-7.1/bin/ffprobe "$HOME/.local/bin/"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/ffmpeg" -version | head -n 2
+
+      - name: Cache Lemo-Opuscar library, Playwright & audio samples
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/lemo-opuscar/node_modules
+            ~/lemo-opuscar/.venv
+            ~/lemo-opuscar/core/audio/instruments
+          key: lemo-full-${{ runner.os }}-v1
+
+      - name: Clone or update Lemo-Opuscar library (sparse)
+        run: |
+          if [ ! -d "$HOME/lemo-opuscar/.git" ]; then
+            git clone --depth 1 --filter=blob:none --sparse --branch main https://github.com/lemomo-ai/lemo-opuscar.git "$HOME/lemo-opuscar"
+            cd "$HOME/lemo-opuscar"
+            git sparse-checkout set --no-cone '/*' '!/styles/*/demo/' '!/styleboard/' '!/docs/readme/' '!/docs/cover.jpg' '!/styles/*/poster.jpg'
+            git config lemo.managed true
+          fi
+          sh "$HOME/lemo-opuscar/plugin/skills/lemo-opuscar/scripts/setup.sh" deps
+
+      - name: Build & render full 15s film (-14 LUFS)
+        env:
+          LIB: /home/runner/lemo-opuscar
+          WORKERS: '4'
+        run: |
+          sh build.sh
+
+      - name: Upload final film deliverables as Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kebakaran-kalimantan-film
+          path: |
+            kebakaran-kalimantan.mp4
+            poster.jpg
+            TREATMENT.md
+            CREDITS
+            out/readcheck.txt
+            preview/contact_sheet.jpg
+          retention-days: 90
+
+      - name: Commit poster & contact sheet to repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add poster.jpg preview/contact_sheet.jpg
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update poster and contact sheet [skip ci]"
+            git push
+          fi

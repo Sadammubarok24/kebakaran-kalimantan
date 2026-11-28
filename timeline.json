@@ -1,0 +1,78 @@
+{
+  "title": "Bara di Bawah Gambut — Kebakaran Hutan Kalimantan",
+  "style": "sketchnote",
+  "dur": 15.0,
+  "fps": 24,
+  "bpm": 120,
+  "cues": {
+    "start": 0.0,
+    "spark": 1.35,
+    "music": 1.35,
+    "s2": 3.55,
+    "dive": 6.20,
+    "micro": 6.70,
+    "whip": 9.50,
+    "s4": 9.95,
+    "pull": 11.80,
+    "loop": 13.45,
+    "done": 13.85
+  },
+  "storyboard": [
+    {
+      "t": 0.85,
+      "shot": "S1a",
+      "framing": "CU · Ride the Pen (2.4x)",
+      "dur": "0.0 - 1.1s",
+      "caption": "Pena menggores garis pantai Kalimantan (hening, hanya suara fineliner)"
+    },
+    {
+      "t": 2.40,
+      "shot": "S1b",
+      "framing": "CU · Blok 1 (2.05x)",
+      "dur": "1.1 - 3.55s",
+      "caption": "Banner API KALIMANTAN + satu percikan spidol kuning menyala di pusat gambut"
+    },
+    {
+      "t": 5.30,
+      "shot": "S2",
+      "framing": "MCU · Blok 2 (2.05x)",
+      "dur": "3.55 - 6.2s",
+      "caption": "Penampang hutan & 3m GAMBUT; percikan kuning merambat masuk ke celah tanah"
+    },
+    {
+      "t": 6.50,
+      "shot": "S3a",
+      "framing": "Dive 10x Transisi",
+      "dur": "6.2 - 6.7s",
+      "caption": "Kamera menyelam 10x ke dalam lapisan gambut (jeda hening musik + whoosh)"
+    },
+    {
+      "t": 8.40,
+      "shot": "S3b",
+      "framing": "Extreme Macro (10x)",
+      "dur": "6.7 - 9.5s",
+      "caption": "SIGNATURE TURN: micro-note BARA GAMBUT & akar kering membara di bawah tanah"
+    },
+    {
+      "t": 11.20,
+      "shot": "S4",
+      "framing": "CU · Blok 3 (2.05x)",
+      "dur": "9.5 - 11.8s",
+      "caption": "Whip pan melintasi dot-grid ke KABUT ASAP: matahari redup & ikon paru-paru"
+    },
+    {
+      "t": 12.60,
+      "shot": "S5",
+      "framing": "Pull-Back Poster",
+      "dur": "11.8 - 13.45s",
+      "caption": "Kamera mundur menyingkap poster utuh sambil menggambar sekat kanal & JAGA GAMBUT"
+    },
+    {
+      "t": 14.50,
+      "shot": "S6",
+      "framing": "Full Poster (0.96x)",
+      "dur": "13.45 - 15.0s",
+      "caption": "Hold poster lengkap layak cetak + lingkaran spidol kuning penutup di JAGA GAMBUT"
+    }
+  ]
+}

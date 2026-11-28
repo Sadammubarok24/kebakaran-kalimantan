@@ -1,0 +1,7 @@
+out/
+fonts/*.ttf
+events.json
+*.mp4
+*.wav
+__pycache__/
+.DS_Store
