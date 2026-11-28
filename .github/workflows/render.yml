@@ -31,7 +31,16 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           "$HOME/.local/bin/ffmpeg" -version | head -n 2
 
-      - name: Cache Lemo-Opuscar library, Playwright & audio samples
+      - name: Clone Lemo-Opuscar library (sparse)
+        run: |
+          if [ ! -d "$HOME/lemo-opuscar/.git" ]; then
+            git clone --depth 1 --filter=blob:none --sparse --branch main https://github.com/lemomo-ai/lemo-opuscar.git "$HOME/lemo-opuscar"
+            cd "$HOME/lemo-opuscar"
+            git sparse-checkout set --no-cone '/*' '!/styles/*/demo/' '!/styleboard/' '!/docs/readme/' '!/docs/cover.jpg' '!/styles/*/poster.jpg'
+            git config lemo.managed true
+          fi
+
+      - name: Cache Lemo-Opuscar deps, Playwright & audio samples
         uses: actions/cache@v4
         with:
           path: |
@@ -41,14 +50,8 @@ jobs:
             ~/lemo-opuscar/core/audio/instruments
           key: lemo-full-${{ runner.os }}-v1
 
-      - name: Clone or update Lemo-Opuscar library (sparse)
+      - name: Ensure Lemo-Opuscar core deps
         run: |
-          if [ ! -d "$HOME/lemo-opuscar/.git" ]; then
-            git clone --depth 1 --filter=blob:none --sparse --branch main https://github.com/lemomo-ai/lemo-opuscar.git "$HOME/lemo-opuscar"
-            cd "$HOME/lemo-opuscar"
-            git sparse-checkout set --no-cone '/*' '!/styles/*/demo/' '!/styleboard/' '!/docs/readme/' '!/docs/cover.jpg' '!/styles/*/poster.jpg'
-            git config lemo.managed true
-          fi
           sh "$HOME/lemo-opuscar/plugin/skills/lemo-opuscar/scripts/setup.sh" deps
 
       - name: Build & render full 15s film (-14 LUFS)
