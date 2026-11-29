@@ -23,11 +23,14 @@ jobs:
 
       - name: Install FFmpeg 7+ static build
         run: |
-          mkdir -p "$HOME/.local/bin"
-          curl -sfL "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n7.1-latest-linux64-gpl-7.1.tar.xz" -o /tmp/ffmpeg.tar.xz
-          tar -xf /tmp/ffmpeg.tar.xz -C /tmp
-          cp /tmp/ffmpeg-n7.1-latest-linux64-gpl-7.1/bin/ffmpeg "$HOME/.local/bin/"
-          cp /tmp/ffmpeg-n7.1-latest-linux64-gpl-7.1/bin/ffprobe "$HOME/.local/bin/"
+          mkdir -p "$HOME/.local/bin" /tmp/ffmpeg-extract
+          if ! curl -sfL "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-linux64-gpl-8.1.tar.xz" -o /tmp/ffmpeg.tar.xz; then
+            curl -sfL "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz" -o /tmp/ffmpeg.tar.xz
+          fi
+          tar -xf /tmp/ffmpeg.tar.xz -C /tmp/ffmpeg-extract
+          cp "$(find /tmp/ffmpeg-extract -type f -name ffmpeg | head -n 1)" "$HOME/.local/bin/ffmpeg"
+          cp "$(find /tmp/ffmpeg-extract -type f -name ffprobe | head -n 1)" "$HOME/.local/bin/ffprobe"
+          chmod +x "$HOME/.local/bin/ffmpeg" "$HOME/.local/bin/ffprobe"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           "$HOME/.local/bin/ffmpeg" -version | head -n 2
 
